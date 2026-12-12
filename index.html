@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>업무 자료 보드</title>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>
+:root{--fs:15px;--bg:#14161c;--panel:#1c1f28;--panel2:#252936;--line:#3a3f50;--text:#f2f3f5;--muted:#9aa0ab;--accent:#4fa3e3;--danger:#e0505a}
+:root[data-theme="light"]{--bg:#eef1f6;--panel:#fff;--panel2:#f2f4f8;--line:#d5dbe6;--text:#1c2230;--muted:#6b7280;--accent:#2f80c9;--danger:#cf3f4a}
+*{box-sizing:border-box}
+html{font-size:var(--fs)}
+body{margin:0;padding:20px;background:var(--bg);color:var(--text);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:1rem;line-height:1.55}
+input,select,button,textarea{font:inherit;font-size:.85rem;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 9px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}
+.wrap{max-width:1200px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.top h1{font-size:1.3rem;margin:0 auto 0 0}
+.top label{display:inline-flex;align-items:center;gap:5px;font-size:.8rem;color:var(--muted)}
+.top input[type=number]{width:62px}
+.sel{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.sel select{flex:1 1 180px;min-width:140px;font-size:.95rem;padding:9px 12px}
+.mgr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px;font-size:.8rem;color:var(--muted)}
+.mgr button{padding:3px 9px;font-size:.78rem}
+body:not(.edit) .mgr{display:none}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+#page{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-height:240px}
+.empty{color:var(--muted);text-align:center;padding:60px 10px}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;margin-bottom:14px}
+.blk{position:relative;max-width:100%}
+.tb{display:none;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:4px;padding:4px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;font-size:.72rem;color:var(--muted)}
+body.edit .tb{display:flex}
+.tb input[type=number]{width:58px;padding:2px 4px;font-size:.72rem}
+.tb select,.tb button{padding:2px 5px;font-size:.72rem}
+.tb .del{margin-left:auto;color:var(--danger)}
+.img-box{background:var(--panel2);border:1px dashed var(--line);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:70px;color:var(--muted);font-size:.85rem}
+.img-box img{width:100%;display:block}
+.img-box.fixed img{height:100%;object-fit:cover}
+.img-box label{cursor:pointer;padding:18px;text-align:center;width:100%}
+.img-box input[type=file]{display:none}
+.memo{min-height:3em;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;word-break:break-word;outline:none}
+body.edit .memo:focus{border-color:var(--accent)}
+.memo:empty:before{content:"메모를 입력하세요";color:var(--muted)}
+body:not(.edit) .memo:empty{display:none}
+hr.h{border:0;border-top:2px solid var(--line);margin:4px 0;width:100%}
+.v{width:2px;align-self:stretch;min-height:60px;background:var(--line);border-radius:2px}
+.row>.blk.line-h{flex:1 1 100%}
+.adder{display:none;gap:6px;flex-wrap:wrap;align-items:center;font-size:.8rem;color:var(--muted)}
+body.edit .adder{display:flex}
+@media(max-width:700px){body{padding:10px}#page{padding:10px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>업무 자료 보드</h1>
+    <label>글씨 크기(px) <input type="number" id="fs" min="8" max="40" step="1"></label>
+    <label><input type="checkbox" id="editToggle"> 편집 모드</label>
+    <button id="themeBtn">다크/라이트</button>
+    <button id="exportBtn">백업 저장</button>
+    <button id="importBtn">백업 불러오기</button>
+    <input type="file" id="importFile" accept="application/json" hidden>
+  </div>
+  <div class="sel">
+    <select id="selCat"></select>
+    <select id="selPage"></select>
+  </div>
+  <div class="mgr">
+    분류: <button data-m="catAdd">추가</button><button data-m="catRen">이름 변경</button><button data-m="catDel">삭제</button>
+    &nbsp; 페이지: <button data-m="pgAdd">추가</button><button data-m="pgRen">이름 변경</button><button data-m="pgDel">삭제</button>
+  </div>
+  <div id="page"></div>
+</div>
+
+<script>
+var $=function(s){return document.querySelector(s)};
+var uid=function(){return Math.random().toString(36).slice(2,9)};
+var S={fs:15,theme:'dark',edit:false,cats:[],cat:null,page:null};
+
+/* ---------- 저장 (브라우저 IndexedDB) ---------- */
+var db=null,saveTimer=null;
+function openDB(){return new Promise(function(res){
+  try{var r=indexedDB.open('worksite',1);
+  r.onupgradeneeded=function(){r.result.createObjectStore('kv')};
+  r.onsuccess=function(){db=r.result;res()};r.onerror=function(){res()};}catch(e){res()}
+});}
+function load(){return new Promise(function(res){
+  if(!db)return res(null);
+  try{var q=db.transaction('kv').objectStore('kv').get('state');q.onsuccess=function(){res(q.result||null)};q.onerror=function(){res(null)};}catch(e){res(null)}
+});}
+function save(){clearTimeout(saveTimer);saveTimer=setTimeout(function(){
+  if(!db)return;
+  try{db.transaction('kv','readwrite').objectStore('kv').put(JSON.parse(JSON.stringify(S)),'state');}catch(e){}
+},250);}
+
+/* ---------- 데이터 헬퍼 ---------- */
+function curCat(){return S.cats.find(function(c){return c.id===S.cat})}
+function curPage(){var c=curCat();return c&&c.pages.find(function(p){return p.id===S.page})}
+function newBlock(type){
+  if(type==='image')return{id:uid(),type:'image',src:'',w:260,h:0};
+  if(type==='memo')return{id:uid(),type:'memo',text:'',w:280};
+  return{id:uid(),type:'divider'};
+}
+
+/* ---------- 상단: 2단 선택 (분류 → 페이지) ---------- */
+function renderSelects(){
+  var sc=$('#selCat'),sp=$('#selPage');
+  sc.innerHTML=S.cats.length?S.cats.map(function(c){return '<option value="'+c.id+'"'+(c.id===S.cat?' selected':'')+'>'+esc(c.name)+'</option>'}).join(''):'<option>분류 없음</option>';
+  var c=curCat();
+  sp.disabled=!c||!c.pages.length;
+  sp.innerHTML=c&&c.pages.length?c.pages.map(function(p){return '<option value="'+p.id+'"'+(p.id===S.page?' selected':'')+'>'+esc(p.name)+'</option>'}).join(''):'<option>페이지 없음</option>';
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+
+/* ---------- 본문 그리기 ---------- */
+function addSel(dir,label){
+  return '<select data-act="add" data-dir="'+dir+'"><option value="">'+label+'</option><option value="image">사진</option><option value="memo">메모</option><option value="divider">구분선</option></select>';
+}
+function blockHtml(b,r,i,rowLen){
+  var tb='<div class="tb">'+addSel('right','➡ 옆에 추가')+addSel('below','⬇ 아래에 추가');
+  var body='',cls='blk';
+  if(b.type==='image'){
+    tb+='<label>너비 <input type="number" min="40" data-act="w" value="'+(b.w||'')+'"></label><label>높이 <input type="number" min="0" data-act="h" value="'+(b.h||'')+'" placeholder="자동"></label>';
+    var st='width:'+(b.w||260)+'px'+(b.h?';height:'+b.h+'px':'');
+    body='<div class="img-box'+(b.h?' fixed':'')+'" style="'+st+'">'+
+      (b.src?'<img src="'+b.src+'" alt="">':'')+
+      (S.edit?'<label'+(b.src?' style="position:absolute;inset:auto 6px 6px auto;width:auto;padding:3px 8px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;font-size:.72rem"':'')+'>'+(b.src?'사진 교체':'클릭해서 사진 선택')+'<input type="file" accept="image/*" data-act="file"></label>':(b.src?'':'(사진 없음)'))+'</div>';
+  }else if(b.type==='memo'){
+    tb+='<label>너비 <input type="number" min="80" data-act="w" value="'+(b.w||'')+'"></label>';
+    body='<div class="memo" data-act="text" '+(S.edit?'contenteditable="true"':'')+' style="width:'+(b.w||280)+'px">'+esc(b.text)+'</div>';
+  }else{
+    body=rowLen===1?'<hr class="h">':'<div class="v"></div>';
+    if(rowLen===1)cls+=' line-h';
+  }
+  tb+='<button class="del" data-act="del">삭제</button></div>';
+  return '<div class="'+cls+'" data-r="'+r+'" data-i="'+i+'">'+tb+body+'</div>';
+}
+function render(){
+  document.body.classList.toggle('edit',S.edit);
+  var p=curPage(),box=$('#page');
+  if(!p){box.innerHTML='<div class="empty">'+(S.edit?'위의 "분류 추가" → "페이지 추가"로 시작하세요.':'등록된 페이지가 없습니다. 편집 모드를 켜서 추가하세요.')+'</div>';return}
+  var rows=p.rows.map(function(row,r){
+    return '<div class="row">'+row.map(function(b,i){return blockHtml(b,r,i,row.length)}).join('')+'</div>';
+  }).join('');
+  var bottom='<div class="adder">'+(p.rows.length?'':'비어 있어요. ')+'맨 아래에 추가: '+addSel('end','＋ 선택')+'</div>';
+  box.innerHTML=rows+bottom;
+  box.querySelectorAll('.img-box label').forEach(function(l){l.parentNode.style.position='relative'});
+}
+
+/* ---------- 본문 이벤트 ---------- */
+function ctx(el){
+  var blk=el.closest('.blk');if(!blk)return null;
+  var p=curPage();return{p:p,r:+blk.dataset.r,i:+blk.dataset.i,b:p.rows[+blk.dataset.r][+blk.dataset.i]};
+}
+$('#page').addEventListener('change',function(e){
+  var t=e.target,act=t.dataset.act,p=curPage();if(!p||!act)return;
+  if(act==='add'){
+    var type=t.value;if(!type)return;
+    var nb=newBlock(type);
+    if(t.dataset.dir==='end'){p.rows.push([nb])}
+    else{
+      var c=ctx(t);if(!c)return;
+      if(t.dataset.dir==='right')p.rows[c.r].splice(c.i+1,0,nb);
+      else p.rows.splice(c.r+1,0,[nb]);
+    }
+    save();render();return;
+  }
+  var c=ctx(t);if(!c)return;
+  if(act==='w'||act==='h'){
+    var v=Math.max(0,Math.round(Number(t.value)||0));
+    c.b[act]=act==='w'?Math.max(v,40):v;
+    save();render();
+  }else if(act==='file'&&t.files&&t.files[0]){
+    toDataUrl(t.files[0]).then(function(u){c.b.src=u;save();render()}).catch(function(){alert('사진을 불러오지 못했습니다.')});
+  }
+});
+$('#page').addEventListener('click',function(e){
+  if(e.target.dataset.act!=='del')return;
+  var c=ctx(e.target);if(!c)return;
+  if(!confirm('이 칸을 삭제할까요?'))return;
+  c.p.rows[c.r].splice(c.i,1);
+  if(!c.p.rows[c.r].length)c.p.rows.splice(c.r,1);
+  save();render();
+});
+$('#page').addEventListener('input',function(e){
+  if(e.target.dataset.act!=='text')return;
+  var c=ctx(e.target);if(c){c.b.text=e.target.innerText;save()}
+});
+
+/* 사진은 긴 변 1600px로 줄여서 저장 (저장 공간 절약) */
+function toDataUrl(file){return new Promise(function(res,rej){
+  var url=URL.createObjectURL(file),im=new Image();
+  im.onload=function(){
+    var m=1600,k=Math.min(1,m/Math.max(im.width,im.height)),cv=document.createElement('canvas');
+    cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
+    cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+    URL.revokeObjectURL(url);res(cv.toDataURL('image/jpeg',0.86));
+  };
+  im.onerror=function(){URL.revokeObjectURL(url);rej()};
+  im.src=url;
+});}
+
+/* ---------- 분류/페이지 관리 ---------- */
+$('#selCat').onchange=function(){
+  S.cat=this.value;var c=curCat();S.page=c&&c.pages[0]?c.pages[0].id:null;
+  save();renderSelects();render();
+};
+$('#selPage').onchange=function(){S.page=this.value;save();render()};
+document.querySelector('.mgr').addEventListener('click',function(e){
+  var m=e.target.dataset.m;if(!m)return;
+  var c=curCat(),p=curPage(),n;
+  if(m==='catAdd'){n=prompt('새 분류 이름');if(!n)return;c={id:uid(),name:n.trim(),pages:[]};S.cats.push(c);S.cat=c.id;S.page=null}
+  else if(m==='catRen'){if(!c)return;n=prompt('분류 이름 변경',c.name);if(!n)return;c.name=n.trim()}
+  else if(m==='catDel'){if(!c||!confirm('"'+c.name+'" 분류와 안의 모든 페이지를 삭제할까요?'))return;
+    S.cats=S.cats.filter(function(x){return x!==c});S.cat=S.cats[0]?S.cats[0].id:null;var nc=curCat();S.page=nc&&nc.pages[0]?nc.pages[0].id:null}
+  else if(m==='pgAdd'){if(!c){alert('먼저 분류를 추가하세요.');return}n=prompt('새 페이지 이름');if(!n)return;
+    p={id:uid(),name:n.trim(),rows:[]};c.pages.push(p);S.page=p.id}
+  else if(m==='pgRen'){if(!p)return;n=prompt('페이지 이름 변경',p.name);if(!n)return;p.name=n.trim()}
+  else if(m==='pgDel'){if(!p||!confirm('"'+p.name+'" 페이지를 삭제할까요?'))return;
+    c.pages=c.pages.filter(function(x){return x!==p});S.page=c.pages[0]?c.pages[0].id:null}
+  save();renderSelects();render();
+});
+
+/* ---------- 상단 설정 ---------- */
+function applyFs(){document.documentElement.style.setProperty('--fs',S.fs+'px');$('#fs').value=S.fs}
+function applyTheme(){document.documentElement.setAttribute('data-theme',S.theme)}
+$('#fs').onchange=function(){S.fs=Math.max(8,Math.min(40,Math.round(Number(this.value)||15)));applyFs();save()};
+$('#editToggle').onchange=function(){S.edit=this.checked;save();render()};
+$('#themeBtn').onclick=function(){S.theme=S.theme==='dark'?'light':'dark';applyTheme();save()};
+$('#exportBtn').onclick=function(){
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
+  a.download='업무보드_백업_'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+};
+$('#importBtn').onclick=function(){$('#importFile').click()};
+$('#importFile').onchange=function(){
+  var f=this.files[0];if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{var d=JSON.parse(r.result);if(!Array.isArray(d.cats))throw 0;
+      if(!confirm('현재 내용을 백업 파일 내용으로 바꿀까요?'))return;
+      S=Object.assign(S,d);init2();save();
+    }catch(e){alert('올바른 백업 파일이 아닙니다.')}
+  };
+  r.readAsText(f);this.value='';
+};
+
+function init2(){
+  applyFs();applyTheme();$('#editToggle').checked=S.edit;
+  if(!curCat())S.cat=S.cats[0]?S.cats[0].id:null;
+  if(!curPage()){var c=curCat();S.page=c&&c.pages[0]?c.pages[0].id:null}
+  renderSelects();render();
+}
+openDB().then(load).then(function(d){if(d)S=Object.assign(S,d);init2()});
+</script>
+</body>
+</html>
