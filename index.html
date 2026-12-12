@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>업무 자료 보드</title>
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@1.3.9/dist/web/static/pretendard.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{--fs:15px;--bg:#14161c;--panel:#1c1f28;--panel2:#252936;--line:#3a3f50;--text:#f2f3f5;--muted:#9aa0ab;--accent:#4fa3e3;--danger:#e0505a}
 :root[data-theme="light"]{--bg:#eef1f6;--panel:#fff;--panel2:#f2f4f8;--line:#d5dbe6;--text:#1c2230;--muted:#6b7280;--accent:#2f80c9;--danger:#cf3f4a}
@@ -53,6 +54,13 @@ hr.h{border:0;border-top:2px solid var(--line);margin:4px 0;width:100%}
 .adder{display:none;gap:6px;flex-wrap:wrap;align-items:center;font-size:.8rem;color:var(--muted);padding:12px 6px;border-radius:8px}
 body.admin .adder{display:flex}
 .src{opacity:.3}
+#gate{display:none;position:fixed;inset:0;background:var(--bg);z-index:100;align-items:center;justify-content:center}
+.gbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:30px 26px;width:320px;max-width:92vw;text-align:center}
+.gbox h2{margin:0 0 6px;font-size:1.2rem}.gbox p{margin:0 0 16px;color:var(--muted);font-size:.85rem}
+.gbox input{width:100%;margin-bottom:10px;padding:8px 10px}.gbox button{width:100%;padding:8px}
+#gateErr{color:var(--danger);font-size:.8rem;margin-top:8px;min-height:1.2em}
+#capBar{display:none;text-align:right;margin-bottom:8px}
+.cap .tb,.cap .adder{display:none!important}.cap .memo:empty{display:none}
 .ghost{position:fixed;pointer-events:none;z-index:999;opacity:.85;margin:0;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .d-l{box-shadow:-7px 0 0 0 var(--accent)}.d-r{box-shadow:7px 0 0 0 var(--accent)}
 .d-t{box-shadow:0 -7px 0 0 var(--accent)}.d-b{box-shadow:0 7px 0 0 var(--accent)}
@@ -61,11 +69,14 @@ body.admin .adder{display:flex}
 </style>
 </head>
 <body>
+<div id="gate"><div class="gbox"><h2>업무 자료 보드</h2><p>접속 비밀번호를 입력해주세요</p>
+<input id="gatePw" type="password" placeholder="비밀번호"><button id="gateBtn" class="primary">입장하기</button><div id="gateErr"></div></div></div>
 <div class="wrap">
   <div class="top">
     <h1>업무 자료 보드</h1>
     <label>글씨 크기(px) <input type="number" id="fs" min="8" max="40" step="1"></label>
     <button id="themeBtn">다크/라이트</button>
+    <button id="lockBtn" style="display:none">접속 해제</button>
     <button id="adminBtn">관리자 모드</button>
   </div>
   <div id="adminBar">
@@ -73,7 +84,8 @@ body.admin .adder{display:flex}
     <button id="dlBtn">data.json 받기</button>
     <button id="importBtn">파일 불러오기</button>
     <button id="ghBtn">GitHub 연결</button>
-    <button id="pwBtn">비밀번호 변경</button>
+    <button id="vpwBtn">접속 비밀번호 설정</button>
+    <button id="pwBtn">관리자 비밀번호 변경</button>
     <input type="file" id="importFile" accept="application/json" hidden>
   </div>
   <div class="sel"><select id="selCat"></select><select id="selPage"></select></div>
@@ -81,6 +93,7 @@ body.admin .adder{display:flex}
     분류: <button data-m="catAdd">추가</button><button data-m="catRen">이름 변경</button><button data-m="catDel">삭제</button>
     &nbsp; 페이지: <button data-m="pgAdd">추가</button><button data-m="pgRen">이름 변경</button><button data-m="pgDel">삭제</button>
   </div>
+  <div id="capBar"><button id="pngBtn">📷 PNG 저장</button> <button id="shareBtn">💬 카톡 공유</button></div>
   <div id="page"></div>
 </div>
 
@@ -91,6 +104,7 @@ var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){r
 var S={cats:[],pwHash:'',admin:false};          // 데이터(저장/배포 대상)
 var P={fs:15,theme:'dark',cat:null,page:null};   // 보는 사람별 설정(이 브라우저에만 저장)
 var db=null,dirty_=false;
+var V={pw:''};   // 사이트 접속 비밀번호(관리자가 저장할 때 data.json 암호화에 사용)
 
 /* ---------- 이 브라우저 작업본 저장 (IndexedDB) ---------- */
 function openDB(){return new Promise(function(res){
@@ -101,7 +115,7 @@ function load(){return new Promise(function(res){
   try{var q=db.transaction('kv').objectStore('kv').get('state');q.onsuccess=function(){res(q.result||null)};q.onerror=function(){res(null)}}catch(e){res(null)}});}
 function saveNow(){return new Promise(function(res){
   if(!db){alert('이 브라우저에서는 작업본 보관을 쓸 수 없어요. "data.json 받기"로 파일을 내려받아 보관하세요.');return res()}
-  try{var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({cats:S.cats,pwHash:S.pwHash},'state');
+  try{var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({cats:S.cats,pwHash:S.pwHash,viewPw:V.pw},'state');
     tx.oncomplete=function(){dirty_=false;updSave();$('#saveMsg').textContent='저장되었습니다 ('+new Date().toLocaleTimeString('ko-KR')+')';res()};
     tx.onerror=function(){alert('저장에 실패했습니다. "data.json 받기"로 파일을 보관하세요.');res()}}catch(e){alert('저장에 실패했습니다.');res()}});}
 function markDirty(){dirty_=true;updSave()}
@@ -129,23 +143,23 @@ function renderSelects(){
 
 /* ---------- 본문 그리기 ---------- */
 function addSel(dir,label){return '<select data-act="add" data-dir="'+dir+'"><option value="">'+label+'</option><option value="image">사진</option><option value="memo">메모</option><option value="divider">구분선</option></select>'}
-function blockHtml(b,r,i,n){
+function blockHtml(b,r,i,n,adm){
   var tb='<div class="tb"><button class="drag" title="드래그해서 위치 이동">⠿</button>'+addSel('right','➡ 옆에 추가')+addSel('below','⬇ 아래에 추가'),body='',cls='blk';
   if(b.type==='image'){
     tb+='<label>너비 <input type="number" min="40" data-act="w" value="'+(b.w||'')+'"></label><label>높이 <input type="number" min="0" data-act="h" value="'+(b.h||'')+'" placeholder="자동"></label><button data-act="url">주소 입력</button>';
     body='<div class="img-box'+(b.h?' fixed':'')+'" style="width:'+(b.w||260)+'px'+(b.h?';height:'+b.h+'px':'')+'">'+(b.src?'<img src="'+esc(b.src)+'" alt="">':'')+
-      (S.admin?'<label'+(b.src?' style="position:absolute;right:6px;bottom:6px;width:auto;padding:3px 8px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;font-size:.72rem"':'')+'>'+(b.src?'사진 교체':'클릭해서 사진 선택')+'<input type="file" accept="image/*" data-act="file"></label>':(b.src?'':'(사진 없음)'))+'</div>';
+      (adm?'<label'+(b.src?' style="position:absolute;right:6px;bottom:6px;width:auto;padding:3px 8px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;font-size:.72rem"':'')+'>'+(b.src?'사진 교체':'클릭해서 사진 선택')+'<input type="file" accept="image/*" data-act="file"></label>':(b.src?'':'(사진 없음)'))+'</div>';
   }else if(b.type==='memo'){
     tb+='<label>너비 <input type="number" min="80" data-act="w" value="'+(b.w||'')+'"></label>';
-    body='<div class="memo" data-act="text" '+(S.admin?'contenteditable="true"':'')+' style="width:'+(b.w||280)+'px">'+esc(b.text)+'</div>';
+    body='<div class="memo" data-act="text" '+(adm?'contenteditable="true"':'')+' style="width:'+(b.w||280)+'px">'+esc(b.text)+'</div>';
   }else{body=n===1?'<hr class="h">':'<div class="v"></div>';if(n===1)cls+=' line-h'}
   return '<div class="'+cls+'" data-id="'+b.id+'" data-r="'+r+'" data-i="'+i+'">'+tb+'<button class="del" data-act="del">삭제</button></div>'+body+'</div>';
 }
 function render(){
   document.body.classList.toggle('admin',S.admin);
-  var p=curPage(),box=$('#page');
+  var p=curPage(),box=$('#page');$('#capBar').style.display=p?'block':'none';
   if(!p){box.innerHTML='<div class="empty">'+(S.admin?'위의 "분류 추가" → "페이지 추가"로 시작하세요.':'표시할 페이지가 없습니다.')+'</div>';return}
-  box.innerHTML=p.rows.map(function(row,r){return '<div class="row">'+row.map(function(b,i){return blockHtml(b,r,i,row.length)}).join('')+'</div>'}).join('')+
+  box.innerHTML=p.rows.map(function(row,r){return '<div class="row">'+row.map(function(b,i){return blockHtml(b,r,i,row.length,S.admin)}).join('')+'</div>'}).join('')+
     '<div class="adder">'+(p.rows.length?'':'비어 있어요. ')+'맨 아래에 추가: '+addSel('end','＋ 선택')+'</div>';
 }
 function ctx(el){var k=el.closest('.blk');if(!k)return null;var p=curPage(),r=+k.dataset.r,i=+k.dataset.i;return{p:p,r:r,i:i,b:p.rows[r][i]}}
@@ -277,7 +291,13 @@ function ghHead(raw){return{Authorization:'Bearer '+GH.token,Accept:raw?'applica
 function toB64(str){var b=new TextEncoder().encode(str),s='',n=0x8000;for(var i=0;i<b.length;i+=n)s+=String.fromCharCode.apply(null,b.subarray(i,i+n));return btoa(s)}
 // 관리자는 Pages 배포 지연 없이 GitHub 최신 파일을 바로 읽는다 (오래된 내용 위에 덮어쓰는 사고 방지)
 function ghPull(){return fetch(ghUrl(),{headers:ghHead(true),cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})}
-function adminSource(){return GH.token?ghPull().then(function(r){return r||load()}):load()}
+function adminSource(){
+  if(!GH.token)return load();
+  return ghPull().then(function(r){
+    if(r&&r.enc)return V.pw?decryptData(r,V.pw).catch(function(){return load()}):load();
+    return r||load();
+  });
+}
 function ghPush(){
   return fetch(ghUrl(),{headers:ghHead(false),cache:'no-store'}).then(function(r){
     if(r.status===404)return null;
@@ -285,9 +305,9 @@ function ghPush(){
     if(!r.ok)throw new Error('GET '+r.status);
     return r.json();
   }).then(function(cur){
-    var body={message:'Update data from site',content:toB64(JSON.stringify({cats:S.cats,pwHash:S.pwHash}))};
+    return pack().then(function(packed){var body={message:'Update data from site',content:toB64(JSON.stringify(packed))};
     if(cur&&cur.sha)body.sha=cur.sha;
-    return fetch(ghUrl(),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ghHead(false)),body:JSON.stringify(body)});
+    return fetch(ghUrl(),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ghHead(false)),body:JSON.stringify(body)});});
   }).then(function(r){if(r.status===401||r.status===403)throw new Error('AUTH');if(!r.ok)throw new Error('PUT '+r.status)});
 }
 function saveAll(){
@@ -317,17 +337,19 @@ $('#saveBtn').onclick=function(){saveAll()};
 document.addEventListener('keydown',function(e){if(S.admin&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveAll()}});
 window.addEventListener('beforeunload',function(e){if(dirty_){e.preventDefault();e.returnValue=''}});
 $('#dlBtn').onclick=function(){
-  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({cats:S.cats,pwHash:S.pwHash})],{type:'application/json'}));
-  a.download='data.json';document.body.appendChild(a);a.click();a.remove();
-  $('#saveMsg').textContent='받은 data.json을 GitHub 저장소(index.html 옆)에 덮어써서 올리면 모두에게 반영돼요.';
+  pack().then(function(d){
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));
+    a.download='data.json';document.body.appendChild(a);a.click();a.remove();
+    $('#saveMsg').textContent='받은 data.json을 GitHub 저장소(index.html 옆)에 덮어써서 올리면 모두에게 반영돼요.';
+  });
 };
 $('#importBtn').onclick=function(){$('#importFile').click()};
 $('#importFile').onchange=function(){
   var f=this.files[0];if(!f)return;var r=new FileReader();
-  r.onload=function(){try{var d=JSON.parse(r.result);if(!Array.isArray(d.cats))throw 0;
+  r.onload=function(){var raw;try{raw=JSON.parse(r.result)}catch(e){alert('올바른 data.json 파일이 아닙니다.');return}(raw.enc?(V.pw?decryptData(raw,V.pw):Promise.reject()):Promise.resolve(raw)).then(function(d){try{if(!Array.isArray(d.cats))throw 0;
     if(!confirm('현재 작업 내용을 이 파일 내용으로 바꿀까요?'))return;
     S.cats=d.cats;if(d.pwHash)S.pwHash=d.pwHash;P.cat=S.cats[0]?S.cats[0].id:null;var c=curCat();P.page=c&&c.pages[0]?c.pages[0].id:null;
-    markDirty();renderSelects();render()}catch(e){alert('올바른 data.json 파일이 아닙니다.')}};
+    markDirty();renderSelects();render()}catch(e){alert('올바른 data.json 파일이 아닙니다.')}}).catch(function(){alert('올바른 data.json 파일이 아니거나 접속 비밀번호가 달라 열 수 없습니다.')})};
   r.readAsText(f);this.value='';
 };
 
@@ -336,17 +358,146 @@ function applyPrefs(){document.documentElement.style.setProperty('--fs',P.fs+'px
 $('#fs').onchange=function(){P.fs=Math.max(8,Math.min(40,Math.round(Number(this.value)||15)));applyPrefs();prefSave()};
 $('#themeBtn').onclick=function(){P.theme=P.theme==='dark'?'light':'dark';applyPrefs();prefSave()};
 
+//CRYPTO_START
+/* ---------- 사이트 접속 비밀번호: data.json을 이 비밀번호로 암호화(AES-GCM) ---------- */
+function b64e(buf){var b=new Uint8Array(buf),s='',n=0x8000;for(var i=0;i<b.length;i+=n)s+=String.fromCharCode.apply(null,b.subarray(i,i+n));return btoa(s)}
+function b64d(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function deriveKey(pw,salt){
+  return crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']).then(function(k){
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:200000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  });
+}
+function encryptData(obj,pw){return Promise.resolve().then(function(){
+  var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  return deriveKey(pw,salt).then(function(k){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,new TextEncoder().encode(JSON.stringify(obj)))})
+    .then(function(ct){return{enc:1,salt:b64e(salt),iv:b64e(iv),ct:b64e(ct)}});
+})}
+function decryptData(raw,pw){return Promise.resolve().then(function(){
+  return deriveKey(pw,b64d(raw.salt)).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(raw.iv)},k,b64d(raw.ct))})
+    .then(function(pt){return JSON.parse(new TextDecoder().decode(pt))});
+})}
+//CRYPTO_END
+function pack(){var d={cats:S.cats,pwHash:S.pwHash};return V.pw?encryptData(d,V.pw):Promise.resolve(d)}
+
+var gateCb=null;
+function showGate(){$('#gate').style.display='flex';$('#gatePw').focus()}
+function unlockFlow(raw){return new Promise(function(resolve){
+  function attempt(pw,manual){
+    decryptData(raw,pw).then(function(d){
+      V.pw=pw;try{localStorage.setItem('ws_viewpw',pw)}catch(e){}
+      $('#gate').style.display='none';gateCb=null;resolve(d);
+    }).catch(function(){if(manual)$('#gateErr').textContent='비밀번호가 올바르지 않습니다.';else showGate()});
+  }
+  gateCb=function(pw){attempt(pw,true)};
+  var saved='';try{saved=localStorage.getItem('ws_viewpw')||''}catch(e){}
+  if(saved)attempt(saved,false);else showGate();
+})}
+$('#gateBtn').onclick=function(){if(gateCb){$('#gateErr').textContent='확인 중...';gateCb($('#gatePw').value)}};
+$('#gatePw').onkeydown=function(e){if(e.key==='Enter')$('#gateBtn').click()};
+function updLock(){$('#lockBtn').style.display=V.pw?'':'none'}
+$('#lockBtn').onclick=function(){
+  if(dirty_&&!confirm('저장하지 않은 변경이 있어요. 그래도 접속을 해제할까요?'))return;
+  try{localStorage.removeItem('ws_viewpw');sessionStorage.removeItem('ws_admin')}catch(e){}
+  location.reload();
+};
+$('#vpwBtn').onclick=function(){
+  var a=prompt('사이트 접속 비밀번호를 정하세요 (4자 이상).\n비워두고 확인하면 접속 비밀번호가 해제됩니다.'+(V.pw?'\n(현재 설정됨)':''),'');
+  if(a===null)return;a=a.trim();
+  if(a&&a.length<4){alert('4자 이상으로 정해주세요.');return}
+  if(a&&prompt('한 번 더 입력하세요')!==a){alert('두 번 입력한 값이 달라요.');return}
+  V.pw=a;try{if(a)localStorage.setItem('ws_viewpw',a);else localStorage.removeItem('ws_viewpw')}catch(e){}
+  updLock();markDirty();
+  alert(a?'"저장"을 누르면 data.json이 이 비밀번호로 암호화되어 올라갑니다.':'"저장"을 누르면 data.json이 암호화 없이(공개 상태로) 올라갑니다.');
+};
+
+/* ---------- 게시물 PNG 저장 / 카톡 공유 ---------- */
+function imgsReady(root){return Promise.all(Array.prototype.map.call(root.querySelectorAll('img'),function(im){
+  return im.complete&&im.naturalWidth?Promise.resolve():new Promise(function(r){im.onload=im.onerror=r;setTimeout(r,8000)});
+}))}
+// 높이를 고정한 사진은 object-fit:cover를 캡처 라이브러리가 못 따라가서, 미리 잘라낸 그림으로 바꿔서 찍는다.
+function bakeCover(img){
+  var box=img.parentNode,w=box.clientWidth,h=box.clientHeight;
+  if(!w||!h||!img.naturalWidth)return Promise.resolve();
+  try{
+    var k=Math.max(w/img.naturalWidth,h/img.naturalHeight),sw=w/k,sh=h/k,cv=document.createElement('canvas');
+    cv.width=Math.round(w*2);cv.height=Math.round(h*2);
+    cv.getContext('2d').drawImage(img,(img.naturalWidth-sw)/2,(img.naturalHeight-sh)/2,sw,sh,0,0,cv.width,cv.height);
+    var u=cv.toDataURL('image/jpeg',0.92);
+    return new Promise(function(r){img.onload=img.onerror=r;img.style.objectFit='fill';img.src=u;setTimeout(r,3000)});
+  }catch(e){return Promise.resolve()}
+}
+function capturePage(mode){
+  var p=curPage(),c=curCat();
+  if(!p){alert('저장할 페이지가 없습니다.');return}
+  if(typeof html2canvas!=='function'){alert('이미지 저장 기능을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');return}
+  var btn=$(mode==='share'?'#shareBtn':'#pngBtn'),prev=btn.textContent;btn.textContent='이미지 생성 중...';btn.disabled=true;
+  var bg=getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()||'#1c1f28';
+  // 관리자 모드여도 편집용 버튼 없이 깨끗하게 찍기 위해, 화면 밖에 읽기 전용으로 한 번 더 그려서 캡처한다.
+  var wrap=document.createElement('div');wrap.className='cap';
+  wrap.style.cssText='position:fixed;left:-99999px;top:0;padding:16px;background:'+bg+';width:'+$('#page').offsetWidth+'px';
+  wrap.innerHTML='<div style="font-weight:700;font-size:1.15rem;margin-bottom:12px">'+esc(c.name)+' › '+esc(p.name)+'</div>'+
+    p.rows.map(function(row,r){return '<div class="row">'+row.map(function(b,i){return blockHtml(b,r,i,row.length,false)}).join('')+'</div>'}).join('');
+  document.body.appendChild(wrap);
+  function done(){if(wrap.parentNode)document.body.removeChild(wrap);btn.textContent=prev;btn.disabled=false}
+  imgsReady(wrap).then(function(){return Promise.all(Array.prototype.map.call(wrap.querySelectorAll('.img-box.fixed img'),bakeCover))})
+    .then(function(){return document.fonts&&document.fonts.ready})
+    .then(function(){return html2canvas(wrap,{backgroundColor:bg,scale:2,useCORS:true})})
+    .then(function(cv){done();var fn=String(c.name+'_'+p.name).replace(/[\/\\:*?"<>|]+/g,'_')+'.png';if(mode==='share')shareCanvas(cv,fn);else saveCanvas(cv,fn)})
+    .catch(function(err){done();alert('이미지 생성에 실패했습니다. 잠시 후 다시 시도해주세요.\n('+err+')')});
+}
+function anchorDl(blob,fn){var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},10000)}
+function iosOverlay(url,fn){
+  var o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:9999;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px';
+  o.innerHTML='<p style="color:#fff;margin:0 0 12px">이미지를 길게 눌러서 저장하세요</p><img src="'+url+'" alt="'+esc(fn)+'" style="max-width:100%;max-height:75vh;border-radius:8px"><button style="margin-top:16px;padding:9px 20px;border-radius:20px">닫기</button>';
+  o.querySelector('button').onclick=function(){o.remove();URL.revokeObjectURL(url)};document.body.appendChild(o);
+}
+// 저장: PC 크롬/엣지는 "다른 이름으로 저장" 창, 그 외는 기본 다운로드 폴더, iOS는 길게 눌러 저장
+function saveCanvas(cv,fn){cv.toBlob(function(blob){
+  if(!blob){alert('이미지 생성에 실패했습니다.');return}
+  var ua=navigator.userAgent,mob=/Mobi|Android|iPhone|iPad|iPod/i.test(ua),ios=/iPhone|iPad|iPod/i.test(ua);
+  if(!mob&&window.showSaveFilePicker){
+    window.showSaveFilePicker({suggestedName:fn,types:[{description:'PNG 이미지',accept:{'image/png':['.png']}}]})
+      .then(function(h){return h.createWritable().then(function(w){return w.write(blob).then(function(){return w.close()})})})
+      .catch(function(err){if(err&&err.name==='AbortError')return;anchorDl(blob,fn)});
+    return;
+  }
+  if(ios){iosOverlay(URL.createObjectURL(blob),fn);return}
+  anchorDl(blob,fn);
+},'image/png')}
+// 카톡 공유: 모바일은 공유창, PC는 클립보드에 복사(카톡 PC판에 Ctrl+V)
+function shareCanvas(cv,fn){cv.toBlob(function(blob){
+  if(!blob){alert('이미지 생성에 실패했습니다.');return}
+  if(/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
+    var f;try{f=new File([blob],fn,{type:'image/png'})}catch(e){}
+    if(f&&navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share){
+      navigator.share({files:[f],title:fn}).catch(function(err){if(err&&err.name==='AbortError')return;alert('공유 창을 열지 못했습니다. 대신 이미지를 저장했어요.');saveCanvas(cv,fn)});return;
+    }
+    alert('이 브라우저에서는 바로 공유가 안 돼서 이미지를 저장했어요.');saveCanvas(cv,fn);return;
+  }
+  if(navigator.clipboard&&window.ClipboardItem){
+    navigator.clipboard.write([new ClipboardItem({'image/png':blob})]).then(function(){alert('이미지가 클립보드에 복사되었습니다.\n카카오톡 대화창에서 Ctrl+V로 붙여넣어 공유하세요.')})
+      .catch(function(){alert('클립보드 복사에 실패했습니다. 대신 이미지를 저장했어요.');saveCanvas(cv,fn)});
+  }else{alert('이 브라우저는 이미지 복사를 지원하지 않아 이미지를 저장했어요.');saveCanvas(cv,fn)}
+},'image/png')}
+$('#pngBtn').onclick=function(){capturePage('save')};
+$('#shareBtn').onclick=function(){capturePage('share')};
+
 /* ---------- 시작: 일반 접속자는 data.json, 관리자는 이 브라우저 작업본을 사용 ---------- */
 try{var sp=JSON.parse(localStorage.getItem('ws_prefs')||'null');if(sp)P=Object.assign(P,sp)}catch(e){}
 applyPrefs();ghLoad();
 openDB().then(load).then(function(local){
   return fetchRemote().then(function(remote){
     var wasAdmin=false;try{wasAdmin=sessionStorage.getItem('ws_admin')==='1'}catch(e){}
-    return (wasAdmin?adminSource().then(function(a){return a||local||remote}):Promise.resolve(remote||local)).then(function(src){
-    S.cats=(src&&src.cats)||[];S.pwHash=(remote&&remote.pwHash)||(local&&local.pwHash)||'';
-    if(!curCat())P.cat=S.cats[0]?S.cats[0].id:null;
-    if(!curPage()){var c=curCat();P.page=c&&c.pages[0]?c.pages[0].id:null}
-    renderSelects();setAdmin(wasAdmin&&!!S.pwHash);});
+    var pre=remote&&remote.enc?unlockFlow(remote):Promise.resolve(remote);
+    return pre.then(function(rd){
+      return (wasAdmin?adminSource().then(function(a){return a||local||rd}):Promise.resolve(rd||local)).then(function(src){
+        S.cats=(src&&src.cats)||[];S.pwHash=(rd&&rd.pwHash)||(src&&src.pwHash)||(local&&local.pwHash)||'';
+        if(!V.pw&&src&&src.viewPw)V.pw=src.viewPw;
+        if(!curCat())P.cat=S.cats[0]?S.cats[0].id:null;
+        if(!curPage()){var c=curCat();P.page=c&&c.pages[0]?c.pages[0].id:null}
+        renderSelects();setAdmin(wasAdmin&&!!S.pwHash);updLock();
+      });
+    });
   });
 });
 </script>
