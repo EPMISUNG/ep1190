@@ -148,6 +148,7 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
 .names button{color:var(--text)}.tel{font-weight:800;color:var(--accent);text-decoration:none;font-size:1.05rem}
 .ccard{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.ccard input:not([type=checkbox]){min-width:0;width:100%}
 [data-go]{cursor:pointer}
+#page.att .adder{display:none}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -292,7 +293,7 @@ function openItem(id){
   var it=S.items.find(function(i){return i.id===id});if(!it)return;
   if(it.home){goHome();return}
   if(id==='att_me')myName='';
-  openId=id;renderHome();render();window.scrollTo(0,0);
+  openId=id;$('#page').classList.toggle('att',id.indexOf('att_')===0);renderHome();render();window.scrollTo(0,0);
 }
 function goHome(){openId=null;renderHome();render();window.scrollTo(0,0)}
 
@@ -495,7 +496,7 @@ function myHtml(){
   var plans=S.meta.plans||{},keys=Object.keys(plans).sort(),adm=S.admin&&keys.length?'<div class="post">'+keys.map(function(k){return '<div class="pitem"><span>'+k+' 근무계획</span><button data-wrm="'+k+'">삭제</button></div>'}).join('')+'</div>':'';
   if(!keys.length)return '<div class="empty">근무계획이 등록되면 내 근무를 볼 수 있어요.</div>';
   pickMonth(keys);var names=Object.keys(plans[wMonth]).sort(function(a,b){return a.localeCompare(b,'ko')}),has=names.indexOf(myName)>-1;
-  return adm+'<input id="wMe" type="search" class="wfind" autocomplete="off" aria-label="내 이름 검색" placeholder="🔍 내 이름 검색" value="'+esc(myName)+'"><div id="wSug" class="names"></div>'+(has?monthNav(keys)+workCal(myName):myName?monthNav(keys)+'<div class="empty">이 달에는 '+esc(myName)+'님의 근무계획이 없어요.</div>':'');
+  return '<input id="wMe" type="search" class="wfind" autocomplete="off" aria-label="내 이름 검색" placeholder="🔍 내 이름 검색" value="'+esc(myName)+'"><div id="wSug" class="names"></div>'+(has?monthNav(keys)+workCal(myName):myName?monthNav(keys)+'<div class="empty">이 달에는 '+esc(myName)+'님의 근무계획이 없어요.</div>':'');
 }
 function setMe(n){myName=n;render()}
 $('#page').addEventListener('input',function(e){
@@ -618,7 +619,6 @@ function attHtml(){
   if(!keys.length)return h+'<div class="empty">등록된 근무편성표가 없어요.</div>';
   var n=new Date(),today=new Date(n-n.getTimezoneOffset()*60000).toISOString().slice(0,10);
   if(!all[rDay])rDay=keys.filter(function(d){return d>=today})[0]||keys[keys.length-1];
-  if(S.admin){var cp=all[rDay].post;h+='<div class="post"><b>게시물 작성</b><input id="pTitle" placeholder="제목" value="'+esc(cp.title)+'"><textarea id="pText" rows="3" placeholder="전달사항 (선택)">'+esc(cp.text)+'</textarea><button id="pAdd" class="primary">게시물 적용</button>'+S.meta.posts.map(function(p){return '<div class="pitem"><span>'+esc(p.title)+'</span><button data-rp="'+p.id+'">삭제</button></div>'}).join('')+'</div>'}
   return h+'<div class="dnav"><button data-step="-1" aria-label="이전 날짜">◀</button><input id="rFind" type="search" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="날짜(일) 검색" placeholder="'+dayName(rDay)+' · 일 입력"><button id="rCalBtn" aria-label="달력">📅</button><button data-step="1" aria-label="다음 날짜">▶</button></div><div id="rCal" hidden></div><div id="rBody">'+dayBody()+'</div>';
 }
 var calMonth='';
@@ -664,6 +664,7 @@ $('#page').addEventListener('click',function(e){
 });
 document.querySelectorAll('#hEdit,.addrow.adm-only').forEach(function(el){var b=el.id?el:el.querySelector('button');$('#adminBar').appendChild(b)});
 var installEvt=null;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();installEvt=e});
 window.addEventListener('appinstalled',function(){$('#homeAdd').hidden=true});
 if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone)$('#homeAdd').hidden=true;
@@ -671,9 +672,12 @@ $('#homeAdd').onclick=function(){
   if(installEvt){installEvt.prompt();installEvt=null;return}
   var ua=navigator.userAgent,msg=/KAKAOTALK|NAVER|Instagram|Line\//i.test(ua)?'앱 안의 브라우저에서는 만들 수 없어요.\n메뉴에서 "다른 브라우저로 열기"를 누른 뒤 다시 눌러주세요.':
     /iPhone|iPad/i.test(ua)?'① Safari의 공유 버튼(□↑)을 누르세요.\n② "홈 화면에 추가"를 누르세요.\n③ "추가"를 누르면 아이콘이 생겨요.':
-    /Android/i.test(ua)?'① 브라우저 메뉴(⋮ 또는 ≡)를 누르세요.\n② "홈 화면에 추가"(또는 "앱 설치")를 누르세요.':
+    /Android/i.test(ua)?'이 브라우저는 버튼으로 바로 만들 수 없어 직접 추가해야 해요.\n\n① 화면 아래(또는 위) 오른쪽의 ⋮ 또는 ≡ 를 누르세요.\n② "홈 화면에 추가"를 누르세요.\n③ "설치" 또는 "추가"를 누르세요.':
     '휴대전화에서 이 홈페이지를 열고 눌러주세요.';
-  openModal('📲 바로가기 만들기','<p class="ptext">'+esc(msg)+'</p>');
+  Promise.all(['manifest.webmanifest','icon-192.png','icon-512.png','sw.js'].map(function(f){return fetch(f,{cache:'no-store'}).then(function(r){return r.ok?'':f}).catch(function(){return f})})).then(function(m){
+    m=m.filter(Boolean);
+    openModal('📲 바로가기 만들기','<p class="ptext">'+esc(msg)+(m.length&&S.admin?esc('\n\n[관리자] GitHub에 없는 파일: '+m.join(', ')):'')+'</p>');
+  });
 };
 $('#setBtn').onclick=function(){var b=$('#prefBox');b.hidden=!b.hidden;this.setAttribute('aria-expanded',!b.hidden)};
 $('#hEdit').onclick=function(){
@@ -821,11 +825,12 @@ var gateCb=null;
 function gateStore(pw,keep){try{(keep?localStorage:sessionStorage).setItem('ws_viewpw',pw)}catch(e){}}
 function gateSaved(){try{return localStorage.getItem('ws_viewpw')||sessionStorage.getItem('ws_viewpw')||''}catch(e){return ''}}
 function gateClear(){try{localStorage.removeItem('ws_viewpw');sessionStorage.removeItem('ws_viewpw')}catch(e){}}
-function approved(res,name){return((res&&res.meta&&res.meta.contacts)||[]).some(function(c){return c.ok&&c.n===name})}
+// 승인된 이름이 하나도 없으면(처음 설정) 모두 허용
+function approved(res,name){var l=((res&&res.meta&&res.meta.contacts)||[]).filter(function(c){return c.ok&&c.n});return !l.length||l.some(function(c){return c.n===name})}
 function showGate(noPw){
   $('#gateName').hidden=noPw;try{$('#gateName').value=localStorage.getItem('ws_name')||''}catch(e){}
   $('#gate').className=noPw?'nopw':'';
-  $('#gateMsg').textContent=noPw?'접속 비밀번호가 아직 설정되지 않았어요. 입장 후 관리자 모드에서 설정할 수 있어요.':'접속 비밀번호를 입력해주세요';
+  $('#gateMsg').textContent=noPw?'접속 비밀번호가 아직 설정되지 않았어요. 입장 후 관리자 모드에서 설정할 수 있어요.':'이름과 접속 비밀번호를 입력해주세요';
   $('#gate').style.display='flex';
   if(!noPw)$('#gatePw').focus();
 }
@@ -837,7 +842,8 @@ function runGate(verify,noPw){return new Promise(function(resolve){
     if(manual&&pw&&!name){$('#gateErr').textContent='이름을 입력해주세요.';return}
     verify(pw).then(function(res){
       // 저장된 비밀번호는 승인된 이름(또는 관리자 기기)만 자동 입장
-      if(!manual&&!admPw&&!approved(res,name)){showGate(false);return}
+      var no='등록되지 않았거나 승인되지 않은 이름이에요.';
+      if(manual?pw&&!approved(res,name):!admPw&&!approved(res,name)){showGate(false);$('#gateErr').textContent=no;return}
       if(pw){V.pw=pw;gateStore(pw,true);try{localStorage.setItem('ws_name',name)}catch(e){}}
       $('#gate').style.display='none';gateCb=null;resolve(res);
     }).catch(function(){if(manual)$('#gateErr').textContent='비밀번호가 올바르지 않습니다.';else showGate(false)});
@@ -946,7 +952,7 @@ openDB().then(load).then(function(local){
     var wasAdmin=false;try{wasAdmin=sessionStorage.getItem('ws_admin')==='1'}catch(e){}
     var pre;
     if(remote&&remote.enc)pre=runGate(function(pw){return decryptData(remote,pw)},false);
-    else if(!remote&&local&&local.viewPw)pre=runGate(function(pw){return pw&&pw===local.viewPw?Promise.resolve(null):Promise.reject()},false);
+    else if(!remote&&local&&local.viewPw)pre=runGate(function(pw){return pw&&pw===local.viewPw?Promise.resolve(local):Promise.reject()},false);
     else pre=runGate(function(){return Promise.resolve(remote)},true);
     return pre.then(function(rd){
       return (wasAdmin?adminSource().then(function(a){return a||local||rd}):Promise.resolve(rd||local)).then(function(src){
