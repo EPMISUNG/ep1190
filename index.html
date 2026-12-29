@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>미성에스엔피 은평사업장 주차팀 업무방</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-title" content="주차팀 업무방">
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@1.3.9/dist/web/static/pretendard.css">
 <style>
 :root{--fs:15px;--bg:#eef1f6;--panel:#fff;--panel2:#f5f7fb;--line:#dfe5ee;--text:#1b2433;--muted:#6b7686;--accent:#2563eb;--danger:#dc2626}
@@ -165,7 +170,7 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
     <div class="head">
       <div class="logo" id="logo" title="관리자: 클릭해서 로고 변경"><span id="logoTxt">미성<small>S&amp;P</small></span><img id="logoImg" alt="" hidden></div>
       <div class="hinfo"><div class="htitle" id="hTitle"></div><div class="hsub" id="hSub1" data-ph="🧑‍💼 담당자 (✎ 헤더 편집)"></div><div class="hsub" id="hSub2" data-ph="📍 주소 (✎ 헤더 편집)"></div></div>
-      <div class="hright"><button id="upTime" class="mini primary adm-only">⬆ 근무편성표</button><button id="upPlan" class="mini primary adm-only">⬆ 근무계획표</button><input type="file" id="fTime" accept=".xlsx,.xls" hidden><input type="file" id="fPlan" accept=".xlsx,.xls" hidden><button id="setBtn" class="mini" aria-expanded="false">⚙ 설정</button><button id="hEdit" class="mini adm-only">✎ 헤더 편집</button></div>
+      <div class="hright"><button id="upTime" class="mini primary adm-only">⬆ 근무편성표</button><button id="upPlan" class="mini primary adm-only">⬆ 근무계획표</button><input type="file" id="fTime" accept=".xlsx,.xls" hidden><input type="file" id="fPlan" accept=".xlsx,.xls" hidden><button id="homeAdd" class="mini">📲 바로가기</button><button id="setBtn" class="mini" aria-expanded="false">⚙ 설정</button><button id="hEdit" class="mini adm-only">✎ 헤더 편집</button></div>
     </div>
     <div class="chips"></div>
     <div class="pills"></div>
@@ -658,6 +663,18 @@ $('#page').addEventListener('click',function(e){
   var cp=allDays()[rDay].post;cp.title=$('#pTitle').value.trim()||cp.title;cp.text=$('#pText').value.trim();markDirty();render();
 });
 document.querySelectorAll('#hEdit,.addrow.adm-only').forEach(function(el){var b=el.id?el:el.querySelector('button');$('#adminBar').appendChild(b)});
+var installEvt=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();installEvt=e});
+window.addEventListener('appinstalled',function(){$('#homeAdd').hidden=true});
+if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone)$('#homeAdd').hidden=true;
+$('#homeAdd').onclick=function(){
+  if(installEvt){installEvt.prompt();installEvt=null;return}
+  var ua=navigator.userAgent,msg=/KAKAOTALK|NAVER|Instagram|Line\//i.test(ua)?'앱 안의 브라우저에서는 만들 수 없어요.\n메뉴에서 "다른 브라우저로 열기"를 누른 뒤 다시 눌러주세요.':
+    /iPhone|iPad/i.test(ua)?'① Safari의 공유 버튼(□↑)을 누르세요.\n② "홈 화면에 추가"를 누르세요.\n③ "추가"를 누르면 아이콘이 생겨요.':
+    /Android/i.test(ua)?'① 브라우저 메뉴(⋮ 또는 ≡)를 누르세요.\n② "홈 화면에 추가"(또는 "앱 설치")를 누르세요.':
+    '휴대전화에서 이 홈페이지를 열고 눌러주세요.';
+  openModal('📲 바로가기 만들기','<p class="ptext">'+esc(msg)+'</p>');
+};
 $('#setBtn').onclick=function(){var b=$('#prefBox');b.hidden=!b.hidden;this.setAttribute('aria-expanded',!b.hidden)};
 $('#hEdit').onclick=function(){
   if(!S.admin)return;var m=S.meta,v;function f(l,d){v=prompt(l,d||'');return v!==null}
