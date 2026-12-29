@@ -138,6 +138,7 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
 @media(max-width:480px){body{padding:6px}.panel{padding:8px}.wcal{gap:2px}.wcal .wd{border-radius:6px;padding:4px 0}}
 #wSug{margin-bottom:8px}#wSug button{min-height:40px;font-weight:700}
 .trow{display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-top:1px solid var(--line)}.trow b{text-align:right}.trow small{font-weight:500;color:var(--muted)}
+#upTime,#upPlan{color:#fff;font-weight:800;font-size:.8rem}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -159,7 +160,7 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
     <div class="head">
       <div class="logo" id="logo" title="관리자: 클릭해서 로고 변경"><span id="logoTxt">미성<small>S&amp;P</small></span><img id="logoImg" alt="" hidden></div>
       <div class="hinfo"><div class="htitle" id="hTitle"></div><div class="hsub" id="hSub1" data-ph="🧑‍💼 담당자 (✎ 헤더 편집)"></div><div class="hsub" id="hSub2" data-ph="📍 주소 (✎ 헤더 편집)"></div></div>
-      <div class="hright"><button id="upTime" class="mini primary adm-only">⬆ 근무시간</button><button id="upPlan" class="mini primary adm-only">⬆ 내 근무</button><input type="file" id="fTime" accept=".xlsx,.xls" hidden><input type="file" id="fPlan" accept=".xlsx,.xls" hidden><button id="setBtn" class="mini" aria-expanded="false">⚙ 설정</button><button id="hEdit" class="mini adm-only">✎ 헤더 편집</button></div>
+      <div class="hright"><button id="upTime" class="mini primary adm-only">⬆ 근무편성표</button><button id="upPlan" class="mini primary adm-only">⬆ 근무계획표</button><input type="file" id="fTime" accept=".xlsx,.xls" hidden><input type="file" id="fPlan" accept=".xlsx,.xls" hidden><button id="setBtn" class="mini" aria-expanded="false">⚙ 설정</button><button id="hEdit" class="mini adm-only">✎ 헤더 편집</button></div>
     </div>
     <div class="chips"></div>
     <div class="pills"></div>
