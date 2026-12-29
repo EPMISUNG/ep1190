@@ -156,6 +156,7 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
 .cgrid.wcal>small:nth-child(1){color:#dc2626}.cgrid.wcal>small:nth-child(7){color:#2563eb}
 .wd.work .wtop,.wd.work .st,.wd.work em,.wd.work em.no{color:var(--accent)}.wd.off .wtop,.wd.off em,.wd.off em.no,.wd.etc .wtop,.wd.etc em,.wd.etc em.no{color:var(--danger)}
 .emg{padding:0 2px 8px;text-align:right;font-size:.9rem}.offbox{padding-top:4px}
+.own{font-size:.9rem}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -575,7 +576,7 @@ function telLink(t){var n=String(t||'').replace(/[^\d+]/g,'');return n?'<a class
 function contactHtml(){
   var list=(S.meta.contacts||[]).slice();
   if(!S.admin){openSup(false).then(function(){if(SUP&&openId==='att_contact'&&!document.querySelector('.emg'))render()});
-    return supNote()+(list.sort(function(a,b){return a.n.localeCompare(b.n,'ko')}).filter(function(c){return c.n}).map(function(c){var x=privOf(c.id);return '<div class="trow"><b>'+esc(c.n)+'</b>'+telLink(c.tel)+'</div>'+(SUP&&isSup()?'<div class="emg">비상 '+telLink(x.emg)+'<p class="ptext">'+esc(x.memo||'')+'</p></div>':'')}).join('')||'<div class="empty">등록된 연락처가 없어요.</div>');}
+    return supNote()+(list.sort(function(a,b){return a.n.localeCompare(b.n,'ko')}).filter(function(c){return c.n}).map(function(c){var x=privOf(c.id);return '<div class="trow"><b>'+esc(c.n)+'</b><span class="own">본인 '+telLink(c.tel)+'</span></div>'+(SUP&&isSup()?'<div class="emg">비상 '+telLink(x.emg)+'<p class="ptext">'+esc(x.memo||'')+'</p></div>':'')}).join('')||'<div class="empty">등록된 연락처가 없어요.</div>');}
   function inp(c,k,v,ph,off){return '<input data-c="'+c.id+'" data-k="'+k+'" value="'+esc(v||'')+'" placeholder="'+ph+'" aria-label="'+ph+'"'+(off?' disabled':'')+'>'}
   return (privOk?'':'<p class="ptext">비상연락처·메모를 열 수 없어요. 관리자 기능을 끄고 다시 로그인해주세요.</p>')+list.map(function(c){var x=PRIV[c.id]||{};
     return '<div class="ccard">'+inp(c,'n',c.n,'이름')+inp(c,'tel',c.tel,'연락처')+inp(c,'emg',x.emg,'비상연락처',!privOk)+inp(c,'memo',x.memo,'메모',!privOk)+'<label><input type="checkbox" data-c="'+c.id+'" data-k="ok"'+(c.ok?' checked':'')+'> 로그인 승인</label><label><input type="checkbox" data-c="'+c.id+'" data-k="sup"'+(c.sup?' checked':'')+'> 관리자 승인</label><button data-cdel="'+c.id+'">삭제</button></div>'}).join('')+'<button data-cadd="1" class="primary">＋ 재직자 추가</button>';
@@ -598,7 +599,7 @@ $('#page').addEventListener('click',function(e){
     var who=d.who;
     openSup(true).then(function(){
       var c=(S.meta.contacts||[]).find(function(x){return x.n===who.replace(/\s/g,'')});
-      var h=c?'<p>연락처 '+telLink(c.tel)+'</p>':'<p>재직자 연락처에 등록되지 않은 이름이에요.</p>';
+      var h=c?'<p>본인 '+telLink(c.tel)+'</p>':'<p>재직자 연락처에 등록되지 않은 이름이에요.</p>';
       if(c&&(S.admin||(SUP&&isSup()))){var x=privOf(c.id);h+='<p>비상연락처 '+telLink(x.emg)+'</p><p class="ptext">'+esc(x.memo||'')+'</p>'}
       openModal(esc(who),h);
     });
