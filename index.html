@@ -119,9 +119,9 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
 .dnav button{min-width:48px;min-height:44px}.dnav select{flex:1;min-height:44px;font-size:1.05rem;font-weight:800}
 .ptext{white-space:pre-wrap;color:var(--muted);font-size:.85rem}
 .shift{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
-.stime{flex:0 0 5.2em;font-weight:800;font-size:1.15rem;color:var(--accent)}.stime small,.names small{display:block;font-size:.68rem;font-weight:500;color:var(--muted)}
+.stime{flex:0 0 5.2em;font-weight:800;font-size:1.15rem;color:var(--accent)}.stime small,.names small,.names button small{display:block;font-size:.68rem;font-weight:500;color:var(--muted)}
 .names{flex:1;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
-.names span{padding:6px 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-weight:700;text-align:center}
+.names span,.names button{padding:6px 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-weight:700;text-align:center}
 .dnav input{flex:1;min-width:0;min-height:44px;font-size:1rem;font-weight:700}.dnav button{min-width:44px}
 .dtitle{margin:12px 0 4px;font-size:1.15rem}
 #rCal{margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:14px}
@@ -139,6 +139,10 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
 #wSug{margin-bottom:8px}#wSug button{min-height:40px;font-weight:700}
 .trow{display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-top:1px solid var(--line)}.trow b{text-align:right}.trow small{font-weight:500;color:var(--muted)}
 #upTime,#upPlan{color:#fff;font-weight:800;font-size:.8rem}
+.gbox input#gateName{width:100%;margin-bottom:8px;padding:8px 10px}
+.names button{color:var(--text)}.tel{font-weight:800;color:var(--accent);text-decoration:none;font-size:1.05rem}
+.ccard{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.ccard input:not([type=checkbox]){min-width:0;width:100%}
+[data-go]{cursor:pointer}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -146,8 +150,9 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
 <div id="gate" class="loading"><div class="gbox"><h2>미성에스엔피 은평사업장 주차팀 업무방</h2>
 <div id="gateLoad">불러오는 중...</div>
 <div class="gform"><p id="gateMsg">접속 비밀번호를 입력해주세요</p>
+<input id="gateName" placeholder="이름" autocomplete="name">
 <input id="gatePw" type="password" placeholder="비밀번호" autocomplete="current-password">
-<label id="gateKeepWrap"><input type="checkbox" id="gateKeep" checked> 이 기기에서 로그인 유지</label>
+<label id="gateKeepWrap" hidden><input type="checkbox" id="gateKeep" checked> 이 기기에서 로그인 유지</label>
 <button id="gateBtn" class="primary">입장하기</button><div id="gateErr"></div></div></div></div>
 <div class="wrap">
   <div id="adminBar">
@@ -198,7 +203,8 @@ function openDB(){return new Promise(function(res){
 function load(){return new Promise(function(res){
   if(!db)return res(null);
   try{var q=db.transaction('kv').objectStore('kv').get('state');q.onsuccess=function(){res(q.result||null)};q.onerror=function(){res(null)}}catch(e){res(null)}});}
-function saveNow(){return new Promise(function(res){
+function saveNow(){return privP.then(saveNow0)}
+function saveNow0(){return new Promise(function(res){
   if(!db){alert('이 브라우저에서는 작업본 보관을 쓸 수 없어요. "data.json 받기"로 파일을 내려받아 보관하세요.');return res()}
   try{var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({items:S.items,meta:S.meta,pwHash:S.pwHash,viewPw:V.pw},'state');
     tx.oncomplete=function(){dirty_=false;updSave();$('#saveMsg').textContent='저장되었습니다 ('+new Date().toLocaleTimeString('ko-KR')+')';res()};
@@ -227,7 +233,7 @@ function applyData(d){
     (d.cats||[]).forEach(function(c){(c.pages||[]).forEach(function(pg){items.push({id:pg.id,kind:'menu',icon:'📄',title:pg.name,cat:c.name,rows:pg.rows||[]})})});
   }
   items.forEach(function(it){if(!it.rows)it.rows=[]});
-  [['att_time','출근 시간'],['att_me','내 근무']].forEach(function(b){if(!items.some(function(i){return i.id===b[0]}))items.push({id:b[0],kind:'bar',icon:'🕘',title:b[1],rows:[]})});
+  [['att_time','출근 시간'],['att_me','내 근무'],['att_contact','재직자 연락처']].forEach(function(b){if(!items.some(function(i){return i.id===b[0]}))items.push({id:b[0],kind:'bar',icon:'🕘',title:b[1],rows:[]})});
   items=items.filter(function(i){return !(i.kind==='menu'&&String(i.title).replace(/\s/g,'')==='정기권주차')});
   if(!(d.meta&&d.meta.clean1)){var old=['오늘의할일','오늘할일','사고현황','건강검진','경비업교육','인원현황','업무기록'];
     items=items.filter(function(i){return i.kind==='bar'||old.indexOf(String(i.title).replace(/\s/g,''))<0});}
@@ -304,7 +310,7 @@ function render(){
   var p=curPage(),box=$('#page');
   if(!p){box.innerHTML='';return}
   $('#pvTitle').textContent=(p.icon||'')+' '+p.title;
-  box.innerHTML=(p.id==='att_me'?myHtml():p.id==='att_time'?attHtml():'')+p.rows.map(function(row,r){return '<div class="row">'+row.map(function(b,i){return blockHtml(b,r,i,row.length,S.admin)}).join('')+'</div>'}).join('')+
+  box.innerHTML=(p.id==='att_contact'?contactHtml():p.id==='att_me'?myHtml():p.id==='att_time'?attHtml():'')+p.rows.map(function(row,r){return '<div class="row">'+row.map(function(b,i){return blockHtml(b,r,i,row.length,S.admin)}).join('')+'</div>'}).join('')+
     '<div class="adder">'+(p.rows.length?'':'비어 있어요. ')+'맨 아래에 추가: '+addSel('end','＋ 선택')+'</div>';
 }
 function ctx(el){var k=el.closest('.blk');if(!k)return null;var p=curPage(),r=+k.dataset.r,i=+k.dataset.i;return{p:p,r:r,i:i,b:p.rows[r][i]}}
@@ -467,13 +473,13 @@ function workCal(q){
   if(one){var c={};people[one].forEach(function(v){c[v]=(c[v]||0)+1});h+='<h3 class="dtitle">'+esc(one)+'</h3><p class="ptext">'+Object.keys(c).map(function(k){return esc(k)+' '+c[k]+'일'}).join(', ')+'</p>'}
   h+='<div class="cgrid wcal">'+'일월화수목금토'.split('').map(function(w){return '<small>'+w+'</small>'}).join('')+new Array(first+1).join('<i></i>');
   for(var d=1;d<=len;d++){
-    if(one){var v=people[one][d-1],tm=timesFor(one,wMonth+'-'+('0'+d).slice(-2));h+='<div class="wd '+(v==='출근'?'work':v==='휴무'?'off':'etc')+'"><span class="wtop"><b>'+d+'</b> '+esc(v)+'</span>'+(tm.length?tm.map(function(r){return '<em>'+r.t+'</em>'}).join(''):'<em class="no">'+(v==='출근'?'미정':'-')+'</em>')+'</div>'}
+    if(one){var v=people[one][d-1],tm=timesFor(one,wMonth+'-'+('0'+d).slice(-2));h+='<div data-go="'+wMonth+'-'+('0'+d).slice(-2)+'" class="wd '+(v==='출근'?'work':v==='휴무'?'off':'etc')+'"><span class="wtop"><b>'+d+'</b> '+esc(v)+'</span>'+(tm.length?tm.map(function(r){return '<em>'+r.t+'</em>'}).join(''):'<em class="no">'+(v==='출근'?'미정':'-')+'</em>')+'</div>'}
     else{var n=names.filter(function(x){return people[x][d-1]==='출근'}).length;h+='<button data-wd="'+d+'" class="wd'+(d===wPick?' on':'')+'"><b>'+d+'</b><span>출근 '+n+'</span></button>'}
   }
   h+='</div>';
   if(one){h+='<h3 class="dtitle">출근시간</h3>'+people[one].map(function(v,k){
     var date=wMonth+'-'+('0'+(k+1)).slice(-2),t=timesFor(one,date);if(v!=='출근'&&!t.length)return '';
-    return '<div class="trow"><span>'+dayName(date)+'</span><b>'+(t.length?t.map(function(r){return r.t+' <small>'+esc(r.a)+'</small>'}).join(', '):'<small>시간 미등록</small>')+(v!=='출근'?' <small>(근무계획: '+esc(v)+')</small>':'')+'</b></div>'}).join('')}
+    return '<div class="trow" data-go="'+date+'"><span>'+dayName(date)+'</span><b>'+(t.length?t.map(function(r){return r.t+' <small>'+esc(r.a)+'</small>'}).join(', '):'<small>시간 미등록</small>')+(v!=='출근'?' <small>(근무계획: '+esc(v)+')</small>':'')+'</b></div>'}).join('')}
   if(!one&&wPick&&wPick<=len){var g={};names.forEach(function(x){var v=people[x][wPick-1];(g[v]=g[v]||[]).push(x)});h+='<h3 class="dtitle">'+m+'월 '+wPick+'일</h3>'+Object.keys(g).map(function(k){return '<div class="shift"><div class="stime">'+esc(k)+'<small>'+g[k].length+'명</small></div><div class="names">'+g[k].map(function(x){return '<span>'+esc(x)+'</span>'}).join('')+'</div></div>'}).join('')}
   return h;
 }
@@ -525,6 +531,49 @@ $('#fTime').onchange=function(){readXlsx(this,function(wb,name){
   rDay='';markDirty();openItem('att_time');
   alert(k.length+'일치 근무시간을 업데이트했어요. "저장"을 눌러야 스마트폰에 반영됩니다.');
 })};
+/* ---------- 재직자 연락처: 비상연락처·메모는 관리자 비밀번호로 따로 암호화 ---------- */
+var admPw='',lastPw='',PRIV={},privOk=false,privP=Promise.resolve();
+try{admPw=localStorage.getItem('ws_adm')||''}catch(e){}
+function keepAdm(pw){admPw=pw;try{localStorage.setItem('ws_adm',pw)}catch(e){}}
+function loadPriv(){
+  PRIV={};privOk=false;
+  if(!S.meta.priv){privOk=true;return Promise.resolve()}
+  return decryptData(S.meta.priv,admPw).then(function(d){PRIV=d;privOk=true}).catch(function(){});
+}
+function savePriv(){
+  if(!privOk)return;
+  privP=privP.then(function(){return encryptData(PRIV,admPw)}).then(function(x){S.meta.priv=x;markDirty()}).catch(function(){alert('비상연락처 암호화에 실패했어요. https 주소에서 열어주세요.')});
+}
+function telLink(t){var n=String(t||'').replace(/[^\d+]/g,'');return n?'<a class="tel" href="tel:'+n+'">📞 '+esc(t)+'</a>':'<span class="sl">미등록</span>'}
+function contactHtml(){
+  var list=(S.meta.contacts||[]).slice();
+  if(!S.admin)return list.sort(function(a,b){return a.n.localeCompare(b.n,'ko')}).filter(function(c){return c.n}).map(function(c){return '<div class="trow"><b>'+esc(c.n)+'</b>'+telLink(c.tel)+'</div>'}).join('')||'<div class="empty">등록된 연락처가 없어요.</div>';
+  function inp(c,k,v,ph,off){return '<input data-c="'+c.id+'" data-k="'+k+'" value="'+esc(v||'')+'" placeholder="'+ph+'" aria-label="'+ph+'"'+(off?' disabled':'')+'>'}
+  return (privOk?'':'<p class="ptext">비상연락처·메모를 열 수 없어요. 관리자 기능을 끄고 다시 로그인해주세요.</p>')+list.map(function(c){var x=PRIV[c.id]||{};
+    return '<div class="ccard">'+inp(c,'n',c.n,'이름')+inp(c,'tel',c.tel,'연락처')+inp(c,'emg',x.emg,'비상연락처',!privOk)+inp(c,'memo',x.memo,'메모',!privOk)+'<label><input type="checkbox" data-c="'+c.id+'" data-k="ok"'+(c.ok?' checked':'')+'> 로그인 승인</label><button data-cdel="'+c.id+'">삭제</button></div>'}).join('')+'<button data-cadd="1" class="primary">＋ 재직자 추가</button>';
+}
+$('#page').addEventListener('change',function(e){
+  var d=e.target.dataset;if(!d.c||!S.admin)return;
+  var c=S.meta.contacts.find(function(x){return x.id===d.c}),v=e.target.value.trim();if(!c)return;
+  if(d.k==='ok')c.ok=e.target.checked;
+  else if(d.k==='n')c.n=v.replace(/\s/g,'');
+  else if(d.k==='tel')c.tel=v;
+  else{(PRIV[c.id]=PRIV[c.id]||{})[d.k]=v;savePriv()}
+  markDirty();
+});
+$('#page').addEventListener('click',function(e){
+  var d=e.target.dataset;
+  if(S.admin&&d.cadd){(S.meta.contacts=S.meta.contacts||[]).push({id:uid(),n:'',tel:''});markDirty();render()}
+  if(S.admin&&d.cdel&&confirm('이 연락처를 삭제할까요?')){S.meta.contacts=S.meta.contacts.filter(function(x){return x.id!==d.cdel});delete PRIV[d.cdel];savePriv();markDirty();render()}
+  if(d.who){
+    var c=(S.meta.contacts||[]).find(function(x){return x.n===d.who.replace(/\s/g,'')});
+    var h=c?'<p>연락처 '+telLink(c.tel)+'</p>':'<p>재직자 연락처에 등록되지 않은 이름이에요.</p>';
+    if(c&&S.admin){var x=PRIV[c.id]||{};h+='<p>비상연락처 '+telLink(x.emg)+'</p><p class="ptext">'+esc(x.memo||'')+'</p>'}
+    openModal(esc(d.who),h);
+  }
+  var go=e.target.closest('[data-go]');
+  if(go){if(allDays()[go.dataset.go]){rDay=go.dataset.go;openItem('att_time')}else alert('이 날짜의 근무편성표가 아직 없어요.')}
+});
 /* ---------- 근무편성표 게시물 ---------- */
 function parseRoster(wb){
   var days={};
@@ -574,7 +623,7 @@ function dayBody(){
   var h='<h3 class="dtitle">'+dayName(rDay)+'</h3><p class="ptext"><b>'+esc(cur.post.title)+'</b>'+(cur.post.text?'\n'+esc(cur.post.text):'')+'</p>';
   if(!cur.list.length)return h+'<div class="empty">이 날짜에는 배정된 이름이 없어요.</div>';
   cur.list.forEach(function(x){var g=groups[groups.length-1];if(!g||g.m!==x.m)groups.push(g={m:x.m,l:[]});g.l.push(x)});
-  return h+groups.map(function(g){return '<div class="shift"><div class="stime">'+timeLabel(g.m)+'<small>'+g.l.length+'명</small></div><div class="names">'+g.l.map(function(x){return '<span>'+esc(x.n)+'<small>'+esc(x.a)+'</small></span>'}).join('')+'</div></div>'}).join('');
+  return h+groups.map(function(g){return '<div class="shift"><div class="stime">'+timeLabel(g.m)+'<small>'+g.l.length+'명</small></div><div class="names">'+g.l.map(function(x){return '<button data-who="'+esc(x.n)+'">'+esc(x.n)+'<small>'+esc(x.a)+'</small></button>'}).join('')+'</div></div>'}).join('');
 }
 function showDay(d,keep){
   rDay=d;$('#rBody').innerHTML=dayBody();$('#rCal').hidden=true;
@@ -643,19 +692,21 @@ function askNewPw(){
   var a=prompt('새 관리자 비밀번호 (4자 이상)');if(!a)return Promise.resolve(null);
   if(a.length<4){alert('4자 이상으로 정해주세요.');return Promise.resolve(null)}
   if(prompt('비밀번호를 한 번 더 입력하세요')!==a){alert('두 번 입력한 값이 달라요.');return Promise.resolve(null)}
+  lastPw=a;
   return hash(a);
 }
-function setAdmin(v){S.admin=v;try{sessionStorage.setItem('ws_admin',v?'1':'')}catch(e){}
+function setAdmin(v){S.admin=v;if(v)loadPriv().then(render);else{PRIV={};privOk=false}try{sessionStorage.setItem('ws_admin',v?'1':'')}catch(e){}
   $('#adminBtn').textContent=v?'관리자 기능 끄기':'🔒 관리자 기능';$('#adminBtn').classList.toggle('on',v);renderAll();}
 $('#adminBtn').onclick=async function(){
   if(S.admin){if(dirty_&&!confirm('저장하지 않은 변경이 있어요. 그래도 종료할까요?'))return;setAdmin(false);return}
-  if(!S.pwHash){var h=await askNewPw();if(!h)return;S.pwHash=h;markDirty();await saveNow();setAdmin(true);return}
-  var pw=prompt('관리자 비밀번호');if(pw==null)return;
+  if(!S.pwHash){var h=await askNewPw();if(!h)return;S.pwHash=h;keepAdm(lastPw);markDirty();await saveNow();setAdmin(true);return}
+  var pw=admPw&&await hash(admPw)===S.pwHash?admPw:prompt('관리자 비밀번호');if(pw==null)return;
   if(await hash(pw)!==S.pwHash){alert('비밀번호가 올바르지 않습니다.');return}
+  keepAdm(pw);
   var l=await adminSource();if(l)applyData(l);
   setAdmin(true);
 };
-$('#pwBtn').onclick=async function(){if(!S.admin)return;var h=await askNewPw();if(!h)return;S.pwHash=h;markDirty();alert('비밀번호가 바뀌었어요. 저장 후 data.json을 다시 올려야 모든 접속자에게 적용됩니다.')};
+$('#pwBtn').onclick=async function(){if(!S.admin)return;if(!privOk){alert('비상연락처를 연 상태에서만 바꿀 수 있어요.');return}var h=await askNewPw();if(!h)return;S.pwHash=h;keepAdm(lastPw);savePriv();markDirty();alert('비밀번호가 바뀌었어요. 저장 후 data.json을 다시 올려야 모든 접속자에게 적용됩니다.')};
 
 /* ---------- GitHub 자동 반영 (토큰은 관리자 PC 브라우저에만 저장) ---------- */
 var GH={owner:'',repo:'',token:''};
@@ -753,7 +804,9 @@ var gateCb=null;
 function gateStore(pw,keep){try{(keep?localStorage:sessionStorage).setItem('ws_viewpw',pw)}catch(e){}}
 function gateSaved(){try{return localStorage.getItem('ws_viewpw')||sessionStorage.getItem('ws_viewpw')||''}catch(e){return ''}}
 function gateClear(){try{localStorage.removeItem('ws_viewpw');sessionStorage.removeItem('ws_viewpw')}catch(e){}}
+function approved(res,name){return((res&&res.meta&&res.meta.contacts)||[]).some(function(c){return c.ok&&c.n===name})}
 function showGate(noPw){
+  $('#gateName').hidden=noPw;try{$('#gateName').value=localStorage.getItem('ws_name')||''}catch(e){}
   $('#gate').className=noPw?'nopw':'';
   $('#gateMsg').textContent=noPw?'접속 비밀번호가 아직 설정되지 않았어요. 입장 후 관리자 모드에서 설정할 수 있어요.':'접속 비밀번호를 입력해주세요';
   $('#gate').style.display='flex';
@@ -762,8 +815,13 @@ function showGate(noPw){
 // verify(pw): 맞으면 결과(복호화된 데이터 등)로 이행, 틀리면 거부. noPw: 접속 비밀번호가 설정되지 않은 경우.
 function runGate(verify,noPw){return new Promise(function(resolve){
   function attempt(pw,manual){
+    var name=$('#gateName').value.replace(/\s/g,'');
+    if(!manual)try{name=localStorage.getItem('ws_name')||''}catch(e){}
+    if(manual&&pw&&!name){$('#gateErr').textContent='이름을 입력해주세요.';return}
     verify(pw).then(function(res){
-      if(pw){V.pw=pw;gateStore(pw,$('#gateKeep').checked)}
+      // 저장된 비밀번호는 승인된 이름(또는 관리자 기기)만 자동 입장
+      if(!manual&&!admPw&&!approved(res,name)){showGate(false);return}
+      if(pw){V.pw=pw;gateStore(pw,true);try{localStorage.setItem('ws_name',name)}catch(e){}}
       $('#gate').style.display='none';gateCb=null;resolve(res);
     }).catch(function(){if(manual)$('#gateErr').textContent='비밀번호가 올바르지 않습니다.';else showGate(false)});
   }
@@ -777,7 +835,7 @@ $('#gatePw').onkeydown=function(e){if(e.key==='Enter')$('#gateBtn').click()};
 function updLock(){$('#lockBtn').style.display=V.pw?'':'none'}
 $('#lockBtn').onclick=function(){
   if(dirty_&&!confirm('저장하지 않은 변경이 있어요. 그래도 접속을 해제할까요?'))return;
-  gateClear();try{sessionStorage.removeItem('ws_admin')}catch(e){}
+  gateClear();try{localStorage.removeItem('ws_adm');localStorage.removeItem('ws_name');sessionStorage.removeItem('ws_admin')}catch(e){}
   location.reload();
 };
 $('#vpwBtn').onclick=function(){
