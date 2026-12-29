@@ -149,6 +149,7 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
 .ccard{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.ccard input:not([type=checkbox]){min-width:0;width:100%}
 [data-go]{cursor:pointer}
 #page.att .adder{display:none}
+#q{display:none}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -292,7 +293,7 @@ function renderAll(){renderHeader();renderHome();render()}
 function openItem(id){
   var it=S.items.find(function(i){return i.id===id});if(!it)return;
   if(it.home){goHome();return}
-  if(id==='att_me')myName='';
+  if(id==='att_me')try{myName=localStorage.getItem('ws_name')||''}catch(e){myName=''}
   openId=id;$('#page').classList.toggle('att',id.indexOf('att_')===0);renderHome();render();window.scrollTo(0,0);
 }
 function goHome(){openId=null;renderHome();render();window.scrollTo(0,0)}
