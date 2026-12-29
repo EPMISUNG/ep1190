@@ -133,7 +133,9 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
 .wcal{gap:3px}.wcal .wd{min-width:0;min-height:52px;padding:4px 1px;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .wd span{font-size:.7rem;white-space:nowrap}.wd.off{background:rgba(220,38,38,.14);color:var(--danger);font-weight:800}
 .wd.work{background:rgba(37,99,235,.1)}.wd.etc{background:rgba(234,88,12,.18);font-weight:800}
-.wd em{font-style:normal;font-size:1.15rem;line-height:1.25;font-weight:900;color:var(--accent);white-space:nowrap}.wd em~span{font-size:.65rem;font-weight:500;color:var(--muted)}.wd b{font-size:.75rem}
+.wd .wtop{font-size:clamp(.6rem,2.6vw,.8rem);font-weight:700;color:var(--text)}.wd.off .wtop{color:var(--danger)}.wd .wtop b{font-size:1.1em}
+.wd em{font-style:normal;font-size:clamp(.8rem,3.6vw,1.15rem);line-height:1.5;font-weight:900;color:var(--accent);white-space:nowrap}.wd em.no{color:var(--muted);font-weight:500;font-size:.7rem}
+@media(max-width:480px){body{padding:6px}.panel{padding:8px}.wcal{gap:2px}.wcal .wd{border-radius:6px;padding:4px 0}}
 #wSug{margin-bottom:8px}#wSug button{min-height:40px;font-weight:700}
 .trow{display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-top:1px solid var(--line)}.trow b{text-align:right}.trow small{font-weight:500;color:var(--muted)}
 </style>
@@ -276,6 +278,7 @@ function renderAll(){renderHeader();renderHome();render()}
 function openItem(id){
   var it=S.items.find(function(i){return i.id===id});if(!it)return;
   if(it.home){goHome();return}
+  if(id==='att_me')myName='';
   openId=id;renderHome();render();window.scrollTo(0,0);
 }
 function goHome(){openId=null;renderHome();render();window.scrollTo(0,0)}
@@ -457,7 +460,7 @@ function workCal(q){
   if(one){var c={};people[one].forEach(function(v){c[v]=(c[v]||0)+1});h+='<h3 class="dtitle">'+esc(one)+'</h3><p class="ptext">'+Object.keys(c).map(function(k){return esc(k)+' '+c[k]+'일'}).join(', ')+'</p>'}
   h+='<div class="cgrid wcal">'+'일월화수목금토'.split('').map(function(w){return '<small>'+w+'</small>'}).join('')+new Array(first+1).join('<i></i>');
   for(var d=1;d<=len;d++){
-    if(one){var v=people[one][d-1];h+='<div class="wd '+(v==='출근'?'work':v==='휴무'?'off':'etc')+'"><b>'+d+'</b>'+timesFor(one,wMonth+'-'+('0'+d).slice(-2)).map(function(r){return '<em>'+(r.t.indexOf('분')>-1?r.t.replace('시 ',':').replace('분',''):r.t)+'</em>'}).join('')+'<span>'+esc(v)+'</span></div>'}
+    if(one){var v=people[one][d-1],tm=timesFor(one,wMonth+'-'+('0'+d).slice(-2));h+='<div class="wd '+(v==='출근'?'work':v==='휴무'?'off':'etc')+'"><span class="wtop"><b>'+d+'</b> '+esc(v)+'</span>'+(tm.length?tm.map(function(r){return '<em>'+r.t+'</em>'}).join(''):'<em class="no">'+(v==='출근'?'미정':'-')+'</em>')+'</div>'}
     else{var n=names.filter(function(x){return people[x][d-1]==='출근'}).length;h+='<button data-wd="'+d+'" class="wd'+(d===wPick?' on':'')+'"><b>'+d+'</b><span>출근 '+n+'</span></button>'}
   }
   h+='</div>';
@@ -467,16 +470,16 @@ function workCal(q){
   if(!one&&wPick&&wPick<=len){var g={};names.forEach(function(x){var v=people[x][wPick-1];(g[v]=g[v]||[]).push(x)});h+='<h3 class="dtitle">'+m+'월 '+wPick+'일</h3>'+Object.keys(g).map(function(k){return '<div class="shift"><div class="stime">'+esc(k)+'<small>'+g[k].length+'명</small></div><div class="names">'+g[k].map(function(x){return '<span>'+esc(x)+'</span>'}).join('')+'</div></div>'}).join('')}
   return h;
 }
-var myName='';try{myName=localStorage.getItem('ws_myname')||''}catch(e){}
+var myName='';try{localStorage.removeItem('ws_myname')}catch(e){}
 function monthNav(keys){var i=keys.indexOf(wMonth);return '<div class="chead"><button data-wm="'+(keys[i-1]||'')+'"'+(i?'':' disabled')+'>◀</button><b>'+(+wMonth.slice(0,4))+'년 '+(+wMonth.slice(5))+'월</b><button data-wm="'+(keys[i+1]||'')+'"'+(i<keys.length-1?'':' disabled')+'>▶</button></div>'}
 function pickMonth(keys){if(keys.indexOf(wMonth)<0){var now=new Date(),cm=now.getFullYear()+'-'+('0'+(now.getMonth()+1)).slice(-2);wMonth=keys.filter(function(k){return k>=cm})[0]||keys[keys.length-1];wPick=0}}
 function myHtml(){
   var plans=S.meta.plans||{},keys=Object.keys(plans).sort();
   if(!keys.length)return '<div class="empty">출근일 화면에 근무계획이 등록되면 내 근무를 볼 수 있어요.</div>';
   pickMonth(keys);var names=Object.keys(plans[wMonth]).sort(function(a,b){return a.localeCompare(b,'ko')}),has=names.indexOf(myName)>-1;
-  return '<input id="wMe" type="search" class="wfind" autocomplete="off" aria-label="내 이름 검색" placeholder="🔍 내 이름 검색" value="'+esc(myName)+'"><div id="wSug" class="names"></div>'+monthNav(keys)+'<div id="wMeBody">'+(has?workCal(myName):'<div class="empty">이름을 검색해 선택하면 이 기기에 기억해 둡니다.</div>')+'</div>';
+  return '<input id="wMe" type="search" class="wfind" autocomplete="off" aria-label="내 이름 검색" placeholder="🔍 내 이름 검색" value="'+esc(myName)+'"><div id="wSug" class="names"></div>'+(has?monthNav(keys)+workCal(myName):myName?monthNav(keys)+'<div class="empty">이 달에는 '+esc(myName)+'님의 근무계획이 없어요.</div>':'');
 }
-function setMe(n){myName=n;try{localStorage.setItem('ws_myname',n)}catch(x){}render()}
+function setMe(n){myName=n;render()}
 $('#page').addEventListener('input',function(e){
   if(e.target.id!=='wMe')return;
   var q=e.target.value.replace(/\s/g,''),names=Object.keys(S.meta.plans[wMonth]);
@@ -543,7 +546,7 @@ function parseRoster(wb){
 }
 var rDay='';
 function allDays(){var o={};(S.meta.posts||[]).forEach(function(p){Object.keys(p.days).forEach(function(d){o[d]={list:p.days[d],post:p}})});return o}
-function timeLabel(m){return Math.floor(m/60)+'시'+(m%60?' '+m%60+'분':'')}
+function timeLabel(m){return('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2)}
 function attHtml(){
   var h='';
   if(S.admin)h+='<div class="post"><b>게시물 작성</b><input id="pTitle" placeholder="제목 (예: 1월 근무편성표)"><textarea id="pText" rows="3" placeholder="전달사항 (선택)"></textarea><label>근무편성표 엑셀 <input type="file" id="pFile" accept=".xlsx,.xls"></label><button id="pAdd" class="primary">게시물 등록</button>'+
