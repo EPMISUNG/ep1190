@@ -122,6 +122,13 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
 .stime{flex:0 0 5.2em;font-weight:800;font-size:1.15rem;color:var(--accent)}.stime small,.names small{display:block;font-size:.68rem;font-weight:500;color:var(--muted)}
 .names{flex:1;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
 .names span{padding:6px 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-weight:700;text-align:center}
+.dnav input{flex:1;min-width:0;min-height:44px;font-size:1rem;font-weight:700}.dnav button{min-width:44px}
+.dtitle{margin:12px 0 4px;font-size:1.15rem}
+#rCal{margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:14px}
+.chead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.cgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cgrid button{min-height:40px;padding:2px}.cgrid button:disabled,.chead button:disabled{opacity:.3}
+.cgrid .has{font-weight:800;border-color:var(--accent)}.cgrid .on{background:var(--accent);color:#fff}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -449,18 +456,44 @@ function attHtml(){
   if(!keys.length)return h+'<div class="empty">등록된 근무편성표가 없어요.</div>';
   var n=new Date(),today=new Date(n-n.getTimezoneOffset()*60000).toISOString().slice(0,10);
   if(!all[rDay])rDay=keys.filter(function(d){return d>=today})[0]||keys[keys.length-1];
-  var i=keys.indexOf(rDay),cur=all[rDay],groups=[];
-  function dl(d){return (+d.slice(5,7))+'월 '+(+d.slice(8))+'일 ('+'일월화수목금토'[new Date(d).getUTCDay()]+')'}
-  h+='<div class="dnav"><button data-day="'+(keys[i-1]||'')+'"'+(i?'':' disabled')+' aria-label="이전 날짜">◀</button><select id="rDate">'+keys.map(function(d){return '<option value="'+d+'"'+(d===rDay?' selected':'')+'>'+dl(d)+(d===today?' 오늘':'')+'</option>'}).join('')+'</select><button data-day="'+(keys[i+1]||'')+'"'+(i<keys.length-1?'':' disabled')+' aria-label="다음 날짜">▶</button></div>';
-  h+='<p class="ptext"><b>'+esc(cur.post.title)+'</b>'+(cur.post.text?'\n'+esc(cur.post.text):'')+'</p>';
+  return h+'<div class="dnav"><button data-step="-1" aria-label="이전 날짜">◀</button><input id="rFind" type="search" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="날짜(일) 검색" placeholder="'+dayName(rDay)+' · 일 입력"><button id="rCalBtn" aria-label="달력">📅</button><button data-step="1" aria-label="다음 날짜">▶</button></div><div id="rCal" hidden></div><div id="rBody">'+dayBody()+'</div>';
+}
+var calMonth='';
+function dayName(d){return (+d.slice(5,7))+'월 '+(+d.slice(8))+'일 ('+'일월화수목금토'[new Date(d).getUTCDay()]+')'}
+function dayBody(){
+  var cur=allDays()[rDay],groups=[];
+  var h='<h3 class="dtitle">'+dayName(rDay)+'</h3><p class="ptext"><b>'+esc(cur.post.title)+'</b>'+(cur.post.text?'\n'+esc(cur.post.text):'')+'</p>';
   if(!cur.list.length)return h+'<div class="empty">이 날짜에는 배정된 이름이 없어요.</div>';
   cur.list.forEach(function(x){var g=groups[groups.length-1];if(!g||g.m!==x.m)groups.push(g={m:x.m,l:[]});g.l.push(x)});
   return h+groups.map(function(g){return '<div class="shift"><div class="stime">'+timeLabel(g.m)+'<small>'+g.l.length+'명</small></div><div class="names">'+g.l.map(function(x){return '<span>'+esc(x.n)+'<small>'+esc(x.a)+'</small></span>'}).join('')+'</div></div>'}).join('');
 }
-$('#page').addEventListener('change',function(e){if(e.target.id==='rDate'){rDay=e.target.value;render()}});
+function showDay(d,keep){
+  rDay=d;$('#rBody').innerHTML=dayBody();$('#rCal').hidden=true;
+  if(!keep){$('#rFind').value=''}
+  $('#rFind').placeholder=dayName(d)+' · 일 입력';
+}
+function drawCal(){
+  var all=allDays(),months=Object.keys(all).sort().map(function(d){return d.slice(0,7)}).filter(function(m,i,a){return a.indexOf(m)===i});
+  var i=months.indexOf(calMonth),y=+calMonth.slice(0,4),m=+calMonth.slice(5),first=new Date(Date.UTC(y,m-1,1)).getUTCDay(),len=new Date(Date.UTC(y,m,0)).getUTCDate();
+  var h='<div class="chead"><button data-mon="'+(months[i-1]||'')+'"'+(i>0?'':' disabled')+'>◀</button><b>'+y+'년 '+m+'월</b><button data-mon="'+(months[i+1]||'')+'"'+(i<months.length-1?'':' disabled')+'>▶</button></div><div class="cgrid">'+'일월화수목금토'.split('').map(function(w){return '<small>'+w+'</small>'}).join('')+new Array(first+1).join('<i></i>');
+  for(var n=1;n<=len;n++){var k=calMonth+'-'+('0'+n).slice(-2),x=all[k];h+='<button data-pick="'+k+'" class="'+(k===rDay?'on':'')+(x&&x.list.length?' has':'')+'"'+(x?'':' disabled')+'>'+n+'</button>'}
+  $('#rCal').innerHTML=h+'</div>';$('#rCal').hidden=false;
+}
+$('#page').addEventListener('input',function(e){
+  if(e.target.id!=='rFind')return;
+  var n=parseInt(e.target.value,10),d=rDay.slice(0,8)+('0'+n).slice(-2);
+  if(n&&allDays()[d])showDay(d,true);
+});
+$('#page').addEventListener('keydown',function(e){if(e.target.id==='rFind'&&e.key==='Enter'){e.target.value='';e.target.blur()}});
+$('#page').addEventListener('click',function(e){
+  var t=e.target,d=t.dataset;
+  if(d.step){var k=Object.keys(allDays()).sort(),nx=k[k.indexOf(rDay)+(+d.step)];if(nx)showDay(nx)}
+  else if(t.id==='rCalBtn'){if($('#rCal').hidden){calMonth=rDay.slice(0,7);drawCal()}else $('#rCal').hidden=true}
+  else if(d.mon){calMonth=d.mon;drawCal()}
+  else if(d.pick)showDay(d.pick);
+});
 $('#page').addEventListener('click',function(e){
   var d=e.target.dataset;
-  if(d.day){rDay=d.day;render();return}
   if(!S.admin)return;
   if(d.rp&&confirm('이 게시물을 삭제할까요?')){S.meta.posts=S.meta.posts.filter(function(p){return p.id!==d.rp});markDirty();render()}
   if(e.target.id!=='pAdd')return;
