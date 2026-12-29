@@ -114,6 +114,14 @@ hr.h{border:0;border-top:2px solid var(--line);margin:4px 0;width:100%}.v{width:
 body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 넣기";position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.65);color:#fff;font-size:.65rem;font-weight:700;text-align:center;padding:2px}
 #prefBox{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:10px;background:var(--panel2);border:1px solid var(--line);border-radius:14px}
 #prefBox>*{flex:1 1 130px;min-height:40px}
+.post{display:flex;flex-direction:column;gap:8px;padding:12px;margin-bottom:14px;border:1px dashed var(--accent);border-radius:14px}
+.pitem,.dnav{display:flex;gap:8px;align-items:center}.pitem span{flex:1}
+.dnav button{min-width:48px;min-height:44px}.dnav select{flex:1;min-height:44px;font-size:1.05rem;font-weight:800}
+.ptext{white-space:pre-wrap;color:var(--muted);font-size:.85rem}
+.shift{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.stime{flex:0 0 5.2em;font-weight:800;font-size:1.15rem;color:var(--accent)}.stime small,.names small{display:block;font-size:.68rem;font-weight:500;color:var(--muted)}
+.names{flex:1;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.names span{padding:6px 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-weight:700;text-align:center}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -129,8 +137,7 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
     <button id="saveBtn">💾 저장</button><span id="saveMsg"></span>
     <button id="vpwBtn">접속 비밀번호 설정</button>
     <button id="pwBtn">관리자 비밀번호 변경</button>
-    <button id="logoBtn">📷 왼쪽 상단 사진 넣기</button><button id="barAdd">＋ 상단 버튼 추가</button><button id="xlBtn" class="primary">📥 출근시간 엑셀 업로드</button>
-    <input type="file" id="xlFile" accept=".xlsx,.xls,.csv" hidden>
+    <button id="logoBtn">📷 왼쪽 상단 사진 넣기</button><button id="barAdd">＋ 상단 버튼 추가</button>
   </div>
   <div class="panel">
     <div class="head">
@@ -212,7 +219,7 @@ function applyData(d){
 var TONES={blue:'37,99,235',green:'5,150,105',red:'220,38,38',purple:'109,40,217',pink:'219,39,119',orange:'234,88,12'};
 var TONE_KO={파랑:'blue',초록:'green',빨강:'red',보라:'purple',분홍:'pink',주황:'orange'};
 function toneName(t){for(var k in TONE_KO)if(TONE_KO[k]===t)return k;return '파랑'}
-function itemText(it){var t=[it.title,it.value,it.cat];if(it.id==='att_time'&&S.meta.att)S.meta.att.rows.forEach(function(r){t.push(r.name,r.etc.join(' '))});(it.rows||[]).forEach(function(r){r.forEach(function(b){if(b.type==='memo')t.push(b.text)})});return t.join(' ').toLowerCase()}
+function itemText(it){var t=[it.title,it.value,it.cat];if(it.id==='att_time')(S.meta.posts||[]).forEach(function(p){t.push(p.title,p.text);Object.keys(p.days).forEach(function(d){p.days[d].forEach(function(x){t.push(x.n)})})});(it.rows||[]).forEach(function(r){r.forEach(function(b){if(b.type==='memo')t.push(b.text)})});return t.join(' ').toLowerCase()}
 function tools(it){return '<span class="itools"><span data-t="left">◀</span><span data-t="right">▶</span><span data-t="edit">✎</span>'+(it.home?'':'<span data-t="del">✕</span>')+'</span>'}
 function cardHtml(it){
   var pct=(it.pct===''||it.pct==null)?null:+it.pct,seg='';
@@ -401,43 +408,74 @@ $('#pageBar').onclick=function(e){
 };
 $('#barAdd').onclick=function(){if(!S.admin)return;var t=(prompt('새 버튼 이름')||'').trim();if(!t)return;S.items.push({id:uid(),kind:'bar',icon:'📌',title:t,rows:[]});markDirty();renderHome()};
 $('#logoBtn').onclick=function(){$('#logo').click()};
-/* ---------- 출근시간 엑셀 ---------- */
-function toMin(v){
-  if(typeof v==='number'){if(v>=0&&v<=24&&v%1===0)return v*60;return Math.round((v%1)*1440)}
-  var t=String(v),m=t.match(/(\d{1,2})\s*(?:[:시]\s*(\d{1,2})?)?/);if(!m)return 9999;
-  var h=+m[1];if(/오후|pm/i.test(t)&&h<12)h+=12;return h*60+(+m[2]||0);
+/* ---------- 근무편성표 게시물 ---------- */
+function parseRoster(wb){
+  var days={};
+  wb.SheetNames.forEach(function(sn){
+    if(!/^\d{1,2}$/.test(sn.trim()))return;
+    var a=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true,range:'A1:AB60'});
+    var date=null,hr=-1,first=-1,last=-1;
+    a.forEach(function(row,r){
+      row.forEach(function(v,c){
+        var t=String(v).replace(/\s/g,'');
+        if(!date&&r<4&&typeof v==='number'&&v>40000&&v<60000)date=new Date(Math.round((v-25569)*86400000)).toISOString().slice(0,10);
+        if(hr<0&&t==='구분'){hr=r;first=c+1}
+        if(r===hr&&t==='합계')last=c;
+      });
+    });
+    if(!date||hr<0||last<0)return;
+    var area=[],cur='',list=[];
+    for(var c=first;c<last;c++){cur=String(a[hr][c]||'').replace(/\s/g,'')||cur;area[c]=cur}
+    a.slice(hr+1).forEach(function(row){
+      var m=String(row[first-1]).match(/(\d+)\s*조[\s\S]*?(\d{1,2}):(\d{2})/);if(!m)return;
+      for(var c=first;c<last;c++){
+        if(typeof row[c]!=='string')continue;
+        row[c].split(/[\n,\/]+/).forEach(function(x){x=x.trim();if(x)list.push({m:+m[2]*60+(+m[3]),n:x,a:area[c],t:+m[1]})});
+      }
+    });
+    list.sort(function(x,y){return x.m-y.m||x.n.localeCompare(y.n,'ko')});
+    days[date]=list;
+  });
+  return days;
 }
-function hm(n){return n===9999?'시간 미정':('0'+Math.floor(n/60)).slice(-2)+':'+('0'+n%60).slice(-2)}
-function parseAtt(wb){
-  var ws=wb.Sheets[wb.SheetNames[0]],a=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true}),txt=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
-  for(var h=0;h<a.length;h++){
-    var head=a[h].map(function(x){return String(x).replace(/\s/g,'')});
-    var n=head.findIndex(function(x){return /이름|성명|근무자/.test(x)});
-    var t=head.findIndex(function(x){return /출근(시간|시각)/.test(x)});
-    if(t<0)t=head.findIndex(function(x){return /^(출근|시간|근무시간)$/.test(x)});
-    if(n<0||t<0)continue;
-    var rest=head.map(function(x,i){return i}).filter(function(i){return i!==n&&i!==t&&head[i]});
-    var rows=a.slice(h+1).map(function(r,k){return{m:toMin(r[t]===''?'':r[t]),name:String(r[n]).trim(),etc:rest.map(function(i){return String((txt[h+1+k]||[])[i]||'')})}}).filter(function(r){return r.name});
-    rows.sort(function(x,y){return x.m-y.m||x.name.localeCompare(y.name,'ko')});
-    return{head:rest.map(function(i){return String(a[h][i])}),rows:rows};
-  }
-}
-$('#xlBtn').onclick=function(){if(!S.admin)return;if(!window.XLSX){alert('엑셀 도구를 불러오지 못했어요. 인터넷 연결 후 새로고침하세요.');return}$('#xlFile').click()};
-$('#xlFile').onchange=function(){
-  var f=this.files[0],el=this;if(!f||!S.admin)return;
-  f.arrayBuffer().then(function(buf){
-    var d=parseAtt(XLSX.read(buf,{type:'array'}));
-    if(!d||!d.rows.length){alert('첫 번째 시트에서 "이름"과 "출근시간" 제목이 있는 줄을 찾지 못했어요.');return}
-    d.file=f.name;d.date=new Date().toLocaleString('ko-KR');S.meta.att=d;markDirty();openItem('att_time');
-    alert(d.rows.length+'명을 정리했어요. "저장"을 눌러야 스마트폰에 반영됩니다.');
-  }).catch(function(){alert('엑셀 파일을 읽지 못했어요.')}).then(function(){el.value=''});
-};
+var rDay='';
+function allDays(){var o={};(S.meta.posts||[]).forEach(function(p){Object.keys(p.days).forEach(function(d){o[d]={list:p.days[d],post:p}})});return o}
+function timeLabel(m){return Math.floor(m/60)+'시'+(m%60?' '+m%60+'분':'')}
 function attHtml(){
-  var d=S.meta.att;if(!d)return '<div class="empty">아직 등록된 출근시간표가 없어요. ⚙ 설정의 관리자 기능에서 엑셀을 올려주세요.</div>';
-  var last=null,cols=d.head.length+1;
-  return '<p class="sl">'+esc(d.file)+' ('+esc(d.date)+' 업로드, '+d.rows.length+'명)</p><div class="att"><table><tr><th>이름</th>'+d.head.map(function(x){return '<th>'+esc(x)+'</th>'}).join('')+'</tr>'+
-    d.rows.map(function(r){var g='';if(r.m!==last){last=r.m;g='<tr class="g"><td colspan="'+cols+'">'+hm(r.m)+' 출근</td></tr>'}return g+'<tr><td><b>'+esc(r.name)+'</b></td>'+r.etc.map(function(x){return '<td>'+esc(x)+'</td>'}).join('')+'</tr>'}).join('')+'</table></div>';
+  var h='';
+  if(S.admin)h+='<div class="post"><b>게시물 작성</b><input id="pTitle" placeholder="제목 (예: 1월 근무편성표)"><textarea id="pText" rows="3" placeholder="전달사항 (선택)"></textarea><label>근무편성표 엑셀 <input type="file" id="pFile" accept=".xlsx,.xls"></label><button id="pAdd" class="primary">게시물 등록</button>'+
+    (S.meta.posts||[]).map(function(p){return '<div class="pitem"><span>'+esc(p.title)+'</span><button data-rp="'+p.id+'">삭제</button></div>'}).join('')+'</div>';
+  var all=allDays(),keys=Object.keys(all).sort();
+  if(!keys.length)return h+'<div class="empty">등록된 근무편성표가 없어요.</div>';
+  var n=new Date(),today=new Date(n-n.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  if(!all[rDay])rDay=keys.filter(function(d){return d>=today})[0]||keys[keys.length-1];
+  var i=keys.indexOf(rDay),cur=all[rDay],groups=[];
+  function dl(d){return (+d.slice(5,7))+'월 '+(+d.slice(8))+'일 ('+'일월화수목금토'[new Date(d).getUTCDay()]+')'}
+  h+='<div class="dnav"><button data-day="'+(keys[i-1]||'')+'"'+(i?'':' disabled')+' aria-label="이전 날짜">◀</button><select id="rDate">'+keys.map(function(d){return '<option value="'+d+'"'+(d===rDay?' selected':'')+'>'+dl(d)+(d===today?' 오늘':'')+'</option>'}).join('')+'</select><button data-day="'+(keys[i+1]||'')+'"'+(i<keys.length-1?'':' disabled')+' aria-label="다음 날짜">▶</button></div>';
+  h+='<p class="ptext"><b>'+esc(cur.post.title)+'</b>'+(cur.post.text?'\n'+esc(cur.post.text):'')+'</p>';
+  if(!cur.list.length)return h+'<div class="empty">이 날짜에는 배정된 이름이 없어요.</div>';
+  cur.list.forEach(function(x){var g=groups[groups.length-1];if(!g||g.m!==x.m)groups.push(g={m:x.m,l:[]});g.l.push(x)});
+  return h+groups.map(function(g){return '<div class="shift"><div class="stime">'+timeLabel(g.m)+'<small>'+g.l.length+'명</small></div><div class="names">'+g.l.map(function(x){return '<span>'+esc(x.n)+'<small>'+esc(x.a)+'</small></span>'}).join('')+'</div></div>'}).join('');
 }
+$('#page').addEventListener('change',function(e){if(e.target.id==='rDate'){rDay=e.target.value;render()}});
+$('#page').addEventListener('click',function(e){
+  var d=e.target.dataset;
+  if(d.day){rDay=d.day;render();return}
+  if(!S.admin)return;
+  if(d.rp&&confirm('이 게시물을 삭제할까요?')){S.meta.posts=S.meta.posts.filter(function(p){return p.id!==d.rp});markDirty();render()}
+  if(e.target.id!=='pAdd')return;
+  var f=$('#pFile').files[0],title=$('#pTitle').value.trim(),text=$('#pText').value.trim();
+  if(!f){alert('엑셀 파일을 선택해주세요.');return}
+  if(!window.XLSX){alert('엑셀 도구를 불러오지 못했어요. 새로고침 후 다시 시도하세요.');return}
+  f.arrayBuffer().then(function(buf){
+    var days=parseRoster(XLSX.read(buf,{type:'array'})),k=Object.keys(days);
+    var count=k.reduce(function(a,x){return a+days[x].length},0);
+    if(!k.length){alert('날짜 시트(01~31)의 편성표를 찾지 못했어요.');return}
+    if(!count&&!confirm('이름이 하나도 입력되어 있지 않아요. 그래도 등록할까요?'))return;
+    (S.meta.posts=S.meta.posts||[]).push({id:uid(),title:title||f.name,text:text,days:days});
+    rDay='';markDirty();render();alert(k.length+'일치를 등록했어요. "저장"을 눌러야 스마트폰에 반영됩니다.');
+  }).catch(function(){alert('엑셀 파일을 읽지 못했어요.')});
+});
 document.querySelectorAll('#hEdit,.addrow.adm-only').forEach(function(el){var b=el.id?el:el.querySelector('button');$('#adminBar').appendChild(b)});
 $('#setBtn').onclick=function(){var b=$('#prefBox');b.hidden=!b.hidden;this.setAttribute('aria-expanded',!b.hidden)};
 $('#hEdit').onclick=function(){
