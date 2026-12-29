@@ -441,10 +441,15 @@ function parsePlan(wb){
     var y=base.getUTCFullYear(),m=base.getUTCMonth(),len=new Date(Date.UTC(y,m+1,0)).getUTCDate();
     a[hr].forEach(function(v,c){if(c>ni&&typeof v==='number'&&v>=1&&v<=len&&cols[v-1]===undefined)cols[v-1]=c});
     if(cols.length!==len)return;
-    var people={},count=0;
+    var people={},count=0,apart=false; // apart: '총 출근인원' 아래 별도 칸(0=출근, 공란=휴무)
     a.slice(hr+1).forEach(function(row){
-      var name=String(row[ni]).trim();
-      if(!name||name==='-'||!/^[월화수목금토일]{2}$/.test(String(row[ni+1]).trim()))return;
+      var name=String(row[ni]).trim(),key=name.replace(/\s/g,'');
+      if(key==='총출근인원'){apart=true;return}
+      if(apart){
+        if(!name||/^(-|휴무|대휴|휴무합계|유급공가|결원)$/.test(key))return;
+        people[name]=cols.map(function(c){var v=String(row[c]).trim();return v==='0'?'출근':(v===''||v==='휴')?'휴무':v});count++;return;
+      }
+      if(!name||name==='-'||!(/^[월화수목금토일]{2}$/.test(String(row[ni+1]).trim())||cols.some(function(c){return String(row[c]).trim()==='휴'})))return;
       people[name]=cols.map(function(c){var v=String(row[c]).trim();return v==='휴'?'휴무':(v===''||!isNaN(v)?'출근':v)});count++;
     });
     if(count)out[y+'-'+('0'+(m+1)).slice(-2)]=people;
