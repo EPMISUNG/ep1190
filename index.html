@@ -279,7 +279,7 @@ function renderHome(){
   if(cats.indexOf(catSel)<0)catSel='';
   var f=catSel;
   $('#catBar').innerHTML=[''].concat(cats).map(function(c){return '<button data-cat="'+esc(c)+'" class="'+(!openId&&c===f?'on':'')+'">'+esc(c||'전체')+'</button>'}).join('');
-  $('#pageBar').innerHTML=S.items.filter(function(i){return i.kind==='bar'&&(!q||itemText(i).indexOf(q)>-1)}).sort(function(a,b){function k(i){return i.id==='att_me'?0:i.id==='att_notice'?1:2}return k(a)-k(b)}).map(function(i){return '<button data-page="'+i.id+'" class="'+(openId===i.id?'on':'')+'">'+esc(i.title)+'</button>'+(S.admin&&i.id.indexOf('att_')!==0?'<button class="x" data-rm="'+i.id+'" title="버튼 삭제">✕</button>':'')}).join('');
+  $('#pageBar').innerHTML=S.items.filter(function(i){return i.kind==='bar'&&(!q||itemText(i).indexOf(q)>-1)}).sort(function(a,b){function k(i){return i.id==='att_notice'?0:i.id==='att_me'?1:2}return k(a)-k(b)}).map(function(i){return '<button data-page="'+i.id+'" class="'+(openId===i.id?'on':'')+'">'+esc(i.title)+'</button>'+(S.admin&&i.id.indexOf('att_')!==0?'<button class="x" data-rm="'+i.id+'" title="버튼 삭제">✕</button>':'')}).join('');
   function ok(i){return(!f||i.cat===f)&&(!q||itemText(i).indexOf(q)>-1)}
   var cards=S.items.filter(function(i){return i.kind==='card'&&ok(i)}),menus=S.items.filter(function(i){return i.kind==='menu'&&ok(i)});
   $('#cards').innerHTML=cards.map(cardHtml).join('');
