@@ -159,7 +159,7 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
     <div class="head">
       <div class="logo" id="logo" title="관리자: 클릭해서 로고 변경"><span id="logoTxt">미성<small>S&amp;P</small></span><img id="logoImg" alt="" hidden></div>
       <div class="hinfo"><div class="htitle" id="hTitle"></div><div class="hsub" id="hSub1" data-ph="🧑‍💼 담당자 (✎ 헤더 편집)"></div><div class="hsub" id="hSub2" data-ph="📍 주소 (✎ 헤더 편집)"></div></div>
-      <div class="hright"><button id="setBtn" class="mini" aria-expanded="false">⚙ 설정</button><button id="hEdit" class="mini adm-only">✎ 헤더 편집</button></div>
+      <div class="hright"><button id="upTime" class="mini primary adm-only">⬆ 근무시간</button><button id="upPlan" class="mini primary adm-only">⬆ 내 근무</button><input type="file" id="fTime" accept=".xlsx,.xls" hidden><input type="file" id="fPlan" accept=".xlsx,.xls" hidden><button id="setBtn" class="mini" aria-expanded="false">⚙ 설정</button><button id="hEdit" class="mini adm-only">✎ 헤더 편집</button></div>
     </div>
     <div class="chips"></div>
     <div class="pills"></div>
@@ -226,16 +226,17 @@ function applyData(d){
     (d.cats||[]).forEach(function(c){(c.pages||[]).forEach(function(pg){items.push({id:pg.id,kind:'menu',icon:'📄',title:pg.name,cat:c.name,rows:pg.rows||[]})})});
   }
   items.forEach(function(it){if(!it.rows)it.rows=[]});
-  [['att_time','출근 시간'],['att_day','출근일'],['att_me','내 근무']].forEach(function(b){if(!items.some(function(i){return i.id===b[0]}))items.push({id:b[0],kind:'bar',icon:'🕘',title:b[1],rows:[]})});
+  [['att_time','출근 시간'],['att_me','내 근무']].forEach(function(b){if(!items.some(function(i){return i.id===b[0]}))items.push({id:b[0],kind:'bar',icon:'🕘',title:b[1],rows:[]})});
   items=items.filter(function(i){return !(i.kind==='menu'&&String(i.title).replace(/\s/g,'')==='정기권주차')});
   if(!(d.meta&&d.meta.clean1)){var old=['오늘의할일','오늘할일','사고현황','건강검진','경비업교육','인원현황','업무기록'];
     items=items.filter(function(i){return i.kind==='bar'||old.indexOf(String(i.title).replace(/\s/g,''))<0});}
+  items=items.filter(function(i){return i.id!=='att_day'});
   S.items=items;S.meta=Object.assign({},def.meta,d.meta||{});S.meta.clean1=true;
 }
 var TONES={blue:'37,99,235',green:'5,150,105',red:'220,38,38',purple:'109,40,217',pink:'219,39,119',orange:'234,88,12'};
 var TONE_KO={파랑:'blue',초록:'green',빨강:'red',보라:'purple',분홍:'pink',주황:'orange'};
 function toneName(t){for(var k in TONE_KO)if(TONE_KO[k]===t)return k;return '파랑'}
-function itemText(it){var t=[it.title,it.value,it.cat];if(it.id==='att_day')Object.keys(S.meta.plans||{}).forEach(function(k){t.push(Object.keys(S.meta.plans[k]).join(' '))});if(it.id==='att_time')(S.meta.posts||[]).forEach(function(p){t.push(p.title,p.text);Object.keys(p.days).forEach(function(d){p.days[d].forEach(function(x){t.push(x.n)})})});(it.rows||[]).forEach(function(r){r.forEach(function(b){if(b.type==='memo')t.push(b.text)})});return t.join(' ').toLowerCase()}
+function itemText(it){var t=[it.title,it.value,it.cat];if(it.id==='att_me')Object.keys(S.meta.plans||{}).forEach(function(k){t.push(Object.keys(S.meta.plans[k]).join(' '))});if(it.id==='att_time')(S.meta.posts||[]).forEach(function(p){t.push(p.title,p.text);Object.keys(p.days).forEach(function(d){p.days[d].forEach(function(x){t.push(x.n)})})});(it.rows||[]).forEach(function(r){r.forEach(function(b){if(b.type==='memo')t.push(b.text)})});return t.join(' ').toLowerCase()}
 function tools(it){return '<span class="itools"><span data-t="left">◀</span><span data-t="right">▶</span><span data-t="edit">✎</span>'+(it.home?'':'<span data-t="del">✕</span>')+'</span>'}
 function cardHtml(it){
   var pct=(it.pct===''||it.pct==null)?null:+it.pct,seg='';
@@ -302,7 +303,7 @@ function render(){
   var p=curPage(),box=$('#page');
   if(!p){box.innerHTML='';return}
   $('#pvTitle').textContent=(p.icon||'')+' '+p.title;
-  box.innerHTML=(p.id==='att_me'?myHtml():p.id==='att_time'?attHtml():p.id==='att_day'?planHtml():'')+p.rows.map(function(row,r){return '<div class="row">'+row.map(function(b,i){return blockHtml(b,r,i,row.length,S.admin)}).join('')+'</div>'}).join('')+
+  box.innerHTML=(p.id==='att_me'?myHtml():p.id==='att_time'?attHtml():'')+p.rows.map(function(row,r){return '<div class="row">'+row.map(function(b,i){return blockHtml(b,r,i,row.length,S.admin)}).join('')+'</div>'}).join('')+
     '<div class="adder">'+(p.rows.length?'':'비어 있어요. ')+'맨 아래에 추가: '+addSel('end','＋ 선택')+'</div>';
 }
 function ctx(el){var k=el.closest('.blk');if(!k)return null;var p=curPage(),r=+k.dataset.r,i=+k.dataset.i;return{p:p,r:r,i:i,b:p.rows[r][i]}}
@@ -474,10 +475,10 @@ var myName='';try{localStorage.removeItem('ws_myname')}catch(e){}
 function monthNav(keys){var i=keys.indexOf(wMonth);return '<div class="chead"><button data-wm="'+(keys[i-1]||'')+'"'+(i?'':' disabled')+'>◀</button><b>'+(+wMonth.slice(0,4))+'년 '+(+wMonth.slice(5))+'월</b><button data-wm="'+(keys[i+1]||'')+'"'+(i<keys.length-1?'':' disabled')+'>▶</button></div>'}
 function pickMonth(keys){if(keys.indexOf(wMonth)<0){var now=new Date(),cm=now.getFullYear()+'-'+('0'+(now.getMonth()+1)).slice(-2);wMonth=keys.filter(function(k){return k>=cm})[0]||keys[keys.length-1];wPick=0}}
 function myHtml(){
-  var plans=S.meta.plans||{},keys=Object.keys(plans).sort();
-  if(!keys.length)return '<div class="empty">출근일 화면에 근무계획이 등록되면 내 근무를 볼 수 있어요.</div>';
+  var plans=S.meta.plans||{},keys=Object.keys(plans).sort(),adm=S.admin&&keys.length?'<div class="post">'+keys.map(function(k){return '<div class="pitem"><span>'+k+' 근무계획</span><button data-wrm="'+k+'">삭제</button></div>'}).join('')+'</div>':'';
+  if(!keys.length)return '<div class="empty">근무계획이 등록되면 내 근무를 볼 수 있어요.</div>';
   pickMonth(keys);var names=Object.keys(plans[wMonth]).sort(function(a,b){return a.localeCompare(b,'ko')}),has=names.indexOf(myName)>-1;
-  return '<input id="wMe" type="search" class="wfind" autocomplete="off" aria-label="내 이름 검색" placeholder="🔍 내 이름 검색" value="'+esc(myName)+'"><div id="wSug" class="names"></div>'+(has?monthNav(keys)+workCal(myName):myName?monthNav(keys)+'<div class="empty">이 달에는 '+esc(myName)+'님의 근무계획이 없어요.</div>':'');
+  return adm+'<input id="wMe" type="search" class="wfind" autocomplete="off" aria-label="내 이름 검색" placeholder="🔍 내 이름 검색" value="'+esc(myName)+'"><div id="wSug" class="names"></div>'+(has?monthNav(keys)+workCal(myName):myName?monthNav(keys)+'<div class="empty">이 달에는 '+esc(myName)+'님의 근무계획이 없어요.</div>':'');
 }
 function setMe(n){myName=n;render()}
 $('#page').addEventListener('input',function(e){
@@ -489,31 +490,35 @@ $('#page').addEventListener('input',function(e){
 });
 $('#page').addEventListener('focusin',function(e){if(e.target.id==='wMe')e.target.select()});
 $('#page').addEventListener('click',function(e){var n=e.target.dataset.me;if(n)setMe(n)});
-function planHtml(){
-  var plans=S.meta.plans||{},keys=Object.keys(plans).sort(),h='';
-  if(S.admin)h+='<div class="post"><b>근무계획 올리기</b><input type="file" id="wFile" accept=".xlsx,.xls"><button id="wAdd" class="primary">등록</button>'+keys.map(function(k){return '<div class="pitem"><span>'+k+' 근무계획</span><button data-wrm="'+k+'">삭제</button></div>'}).join('')+'</div>';
-  if(!keys.length)return h+'<div class="empty">등록된 근무계획이 없어요.</div>';
-  pickMonth(keys);
-  return h+'<input id="wFind" type="search" class="wfind" placeholder="🔍 이름 검색" value="'+esc(wName)+'">'+monthNav(keys)+'<div id="wBody">'+workCal(wName)+'</div>';
-}
-$('#page').addEventListener('input',function(e){if(e.target.id!=='wFind')return;wName=e.target.value.replace(/\s/g,'');$('#wBody').innerHTML=workCal(wName)});
 $('#page').addEventListener('click',function(e){
-  var t=e.target.closest('button');if(!t)return;var d=t.dataset;
-  if(d.wm){wMonth=d.wm;wPick=0;render()}
-  else if(d.wd){wPick=+d.wd;$('#wBody').innerHTML=workCal(wName)}
-  if(!S.admin)return;
-  if(d.wrm&&confirm(d.wrm+' 근무계획을 삭제할까요?')){delete S.meta.plans[d.wrm];markDirty();render()}
-  if(t.id!=='wAdd')return;
-  var f=$('#wFile').files[0];
-  if(!f){alert('엑셀 파일을 선택해주세요.');return}
-  if(!window.XLSX){alert('엑셀 도구를 불러오지 못했어요. 새로고침 후 다시 시도하세요.');return}
-  f.arrayBuffer().then(function(buf){
-    var got=parsePlan(XLSX.read(buf,{type:'array'})),k=Object.keys(got);
-    if(!k.length){alert('"성 명"과 날짜(1~31)가 있는 근무계획표를 찾지 못했어요.');return}
-    S.meta.plans=Object.assign(S.meta.plans||{},got);wMonth=k[0];wPick=0;markDirty();render();
-    alert(k.join(', ')+' 근무계획을 등록했어요. "저장"을 눌러야 스마트폰에 반영됩니다.');
-  }).catch(function(){alert('엑셀 파일을 읽지 못했어요.')});
+  var d=e.target.dataset;
+  if(d.wm){wMonth=d.wm;render()}
+  if(S.admin&&d.wrm&&confirm(d.wrm+' 근무계획을 삭제할까요?')){delete S.meta.plans[d.wrm];markDirty();render()}
 });
+function readXlsx(input,done){
+  var f=input.files[0];input.value='';if(!f||!S.admin)return;
+  if(!window.XLSX){alert('엑셀 도구를 불러오지 못했어요. 새로고침 후 다시 시도하세요.');return}
+  f.arrayBuffer().then(function(buf){done(XLSX.read(buf,{type:'array'}),f.name)}).catch(function(){alert('엑셀 파일을 읽지 못했어요.')});
+}
+$('#upTime').onclick=function(){$('#fTime').click()};
+$('#upPlan').onclick=function(){$('#fPlan').click()};
+$('#fPlan').onchange=function(){readXlsx(this,function(wb){
+  var got=parsePlan(wb),k=Object.keys(got);
+  if(!k.length){alert('근무계획표가 아니에요. "성 명"과 날짜(1~31)가 있는 파일을 선택해주세요.');return}
+  S.meta.plans=Object.assign(S.meta.plans||{},got);wMonth=k[0];markDirty();openItem('att_me');
+  alert(k.join(', ')+' 근무계획을 업데이트했어요. "저장"을 눌러야 스마트폰에 반영됩니다.');
+})};
+$('#fTime').onchange=function(){readXlsx(this,function(wb,name){
+  var days=parseRoster(wb),k=Object.keys(days).sort();
+  if(!k.length){alert('근무편성표가 아니에요. 날짜 시트(01~31)가 있는 파일을 선택해주세요.');return}
+  if(!k.some(function(d){return days[d].length})&&!confirm('이름이 하나도 입력되어 있지 않아요. 그래도 업데이트할까요?'))return;
+  var old=null;
+  (S.meta.posts||[]).forEach(function(p){k.forEach(function(d){if(p.days[d]){old=old||p;delete p.days[d]}})});
+  S.meta.posts=(S.meta.posts||[]).filter(function(p){return Object.keys(p.days).length});
+  S.meta.posts.push({id:uid(),title:old?old.title:name.replace(/\.\w+$/,''),text:old?old.text:'',days:days});
+  rDay='';markDirty();openItem('att_time');
+  alert(k.length+'일치 근무시간을 업데이트했어요. "저장"을 눌러야 스마트폰에 반영됩니다.');
+})};
 /* ---------- 근무편성표 게시물 ---------- */
 function parseRoster(wb){
   var days={};
@@ -549,12 +554,11 @@ function allDays(){var o={};(S.meta.posts||[]).forEach(function(p){Object.keys(p
 function timeLabel(m){return('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2)}
 function attHtml(){
   var h='';
-  if(S.admin)h+='<div class="post"><b>게시물 작성</b><input id="pTitle" placeholder="제목 (예: 1월 근무편성표)"><textarea id="pText" rows="3" placeholder="전달사항 (선택)"></textarea><label>근무편성표 엑셀 <input type="file" id="pFile" accept=".xlsx,.xls"></label><button id="pAdd" class="primary">게시물 등록</button>'+
-    (S.meta.posts||[]).map(function(p){return '<div class="pitem"><span>'+esc(p.title)+'</span><button data-rp="'+p.id+'">삭제</button></div>'}).join('')+'</div>';
   var all=allDays(),keys=Object.keys(all).sort();
   if(!keys.length)return h+'<div class="empty">등록된 근무편성표가 없어요.</div>';
   var n=new Date(),today=new Date(n-n.getTimezoneOffset()*60000).toISOString().slice(0,10);
   if(!all[rDay])rDay=keys.filter(function(d){return d>=today})[0]||keys[keys.length-1];
+  if(S.admin){var cp=all[rDay].post;h+='<div class="post"><b>게시물 작성</b><input id="pTitle" placeholder="제목" value="'+esc(cp.title)+'"><textarea id="pText" rows="3" placeholder="전달사항 (선택)">'+esc(cp.text)+'</textarea><button id="pAdd" class="primary">게시물 적용</button>'+S.meta.posts.map(function(p){return '<div class="pitem"><span>'+esc(p.title)+'</span><button data-rp="'+p.id+'">삭제</button></div>'}).join('')+'</div>'}
   return h+'<div class="dnav"><button data-step="-1" aria-label="이전 날짜">◀</button><input id="rFind" type="search" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="날짜(일) 검색" placeholder="'+dayName(rDay)+' · 일 입력"><button id="rCalBtn" aria-label="달력">📅</button><button data-step="1" aria-label="다음 날짜">▶</button></div><div id="rCal" hidden></div><div id="rBody">'+dayBody()+'</div>';
 }
 var calMonth='';
@@ -596,17 +600,7 @@ $('#page').addEventListener('click',function(e){
   if(!S.admin)return;
   if(d.rp&&confirm('이 게시물을 삭제할까요?')){S.meta.posts=S.meta.posts.filter(function(p){return p.id!==d.rp});markDirty();render()}
   if(e.target.id!=='pAdd')return;
-  var f=$('#pFile').files[0],title=$('#pTitle').value.trim(),text=$('#pText').value.trim();
-  if(!f){alert('엑셀 파일을 선택해주세요.');return}
-  if(!window.XLSX){alert('엑셀 도구를 불러오지 못했어요. 새로고침 후 다시 시도하세요.');return}
-  f.arrayBuffer().then(function(buf){
-    var days=parseRoster(XLSX.read(buf,{type:'array'})),k=Object.keys(days);
-    var count=k.reduce(function(a,x){return a+days[x].length},0);
-    if(!k.length){alert('날짜 시트(01~31)의 편성표를 찾지 못했어요.');return}
-    if(!count&&!confirm('이름이 하나도 입력되어 있지 않아요. 그래도 등록할까요?'))return;
-    (S.meta.posts=S.meta.posts||[]).push({id:uid(),title:title||f.name,text:text,days:days});
-    rDay='';markDirty();render();alert(k.length+'일치를 등록했어요. "저장"을 눌러야 스마트폰에 반영됩니다.');
-  }).catch(function(){alert('엑셀 파일을 읽지 못했어요.')});
+  var cp=allDays()[rDay].post;cp.title=$('#pTitle').value.trim()||cp.title;cp.text=$('#pText').value.trim();markDirty();render();
 });
 document.querySelectorAll('#hEdit,.addrow.adm-only').forEach(function(el){var b=el.id?el:el.querySelector('button');$('#adminBar').appendChild(b)});
 $('#setBtn').onclick=function(){var b=$('#prefBox');b.hidden=!b.hidden;this.setAttribute('aria-expanded',!b.hidden)};
