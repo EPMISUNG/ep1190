@@ -129,6 +129,10 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
 .cgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
 .cgrid button{min-height:40px;padding:2px}.cgrid button:disabled,.chead button:disabled{opacity:.3}
 .cgrid .has{font-weight:800;border-color:var(--accent)}.cgrid .on{background:var(--accent);color:#fff}
+.wfind{width:100%;min-height:44px;font-size:1rem;font-weight:700;margin-bottom:8px}
+.wcal{gap:3px}.wcal .wd{min-width:0;min-height:52px;padding:4px 1px;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.wd span{font-size:.7rem;white-space:nowrap}.wd.off{background:rgba(220,38,38,.14);color:var(--danger);font-weight:800}
+.wd.work{background:rgba(37,99,235,.1)}.wd.etc{background:rgba(234,88,12,.18);font-weight:800}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -226,7 +230,7 @@ function applyData(d){
 var TONES={blue:'37,99,235',green:'5,150,105',red:'220,38,38',purple:'109,40,217',pink:'219,39,119',orange:'234,88,12'};
 var TONE_KO={파랑:'blue',초록:'green',빨강:'red',보라:'purple',분홍:'pink',주황:'orange'};
 function toneName(t){for(var k in TONE_KO)if(TONE_KO[k]===t)return k;return '파랑'}
-function itemText(it){var t=[it.title,it.value,it.cat];if(it.id==='att_time')(S.meta.posts||[]).forEach(function(p){t.push(p.title,p.text);Object.keys(p.days).forEach(function(d){p.days[d].forEach(function(x){t.push(x.n)})})});(it.rows||[]).forEach(function(r){r.forEach(function(b){if(b.type==='memo')t.push(b.text)})});return t.join(' ').toLowerCase()}
+function itemText(it){var t=[it.title,it.value,it.cat];if(it.id==='att_day')Object.keys(S.meta.plans||{}).forEach(function(k){t.push(Object.keys(S.meta.plans[k]).join(' '))});if(it.id==='att_time')(S.meta.posts||[]).forEach(function(p){t.push(p.title,p.text);Object.keys(p.days).forEach(function(d){p.days[d].forEach(function(x){t.push(x.n)})})});(it.rows||[]).forEach(function(r){r.forEach(function(b){if(b.type==='memo')t.push(b.text)})});return t.join(' ').toLowerCase()}
 function tools(it){return '<span class="itools"><span data-t="left">◀</span><span data-t="right">▶</span><span data-t="edit">✎</span>'+(it.home?'':'<span data-t="del">✕</span>')+'</span>'}
 function cardHtml(it){
   var pct=(it.pct===''||it.pct==null)?null:+it.pct,seg='';
@@ -292,7 +296,7 @@ function render(){
   var p=curPage(),box=$('#page');
   if(!p){box.innerHTML='';return}
   $('#pvTitle').textContent=(p.icon||'')+' '+p.title;
-  box.innerHTML=(p.id==='att_time'?attHtml():'')+p.rows.map(function(row,r){return '<div class="row">'+row.map(function(b,i){return blockHtml(b,r,i,row.length,S.admin)}).join('')+'</div>'}).join('')+
+  box.innerHTML=(p.id==='att_time'?attHtml():p.id==='att_day'?planHtml():'')+p.rows.map(function(row,r){return '<div class="row">'+row.map(function(b,i){return blockHtml(b,r,i,row.length,S.admin)}).join('')+'</div>'}).join('')+
     '<div class="adder">'+(p.rows.length?'':'비어 있어요. ')+'맨 아래에 추가: '+addSel('end','＋ 선택')+'</div>';
 }
 function ctx(el){var k=el.closest('.blk');if(!k)return null;var p=curPage(),r=+k.dataset.r,i=+k.dataset.i;return{p:p,r:r,i:i,b:p.rows[r][i]}}
@@ -415,6 +419,73 @@ $('#pageBar').onclick=function(e){
 };
 $('#barAdd').onclick=function(){if(!S.admin)return;var t=(prompt('새 버튼 이름')||'').trim();if(!t)return;S.items.push({id:uid(),kind:'bar',icon:'📌',title:t,rows:[]});markDirty();renderHome()};
 $('#logoBtn').onclick=function(){$('#logo').click()};
+/* ---------- 출근일(월 근무계획) ---------- */
+function parsePlan(wb){
+  var out={};
+  wb.SheetNames.forEach(function(sn){
+    var a=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true,range:'A1:BC80'});
+    var ni=-1,hr=-1,base=null,cols=[];
+    a.slice(0,5).forEach(function(row,r){row.forEach(function(v,c){
+      if(hr<0&&String(v).replace(/\s/g,'')==='성명'){hr=r;ni=c}
+      if(!base&&typeof v==='number'&&v>40000&&v<60000)base=new Date(Math.round((v-25569)*86400000));
+    })});
+    if(hr<0||!base)return;
+    var y=base.getUTCFullYear(),m=base.getUTCMonth(),len=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+    a[hr].forEach(function(v,c){if(c>ni&&typeof v==='number'&&v>=1&&v<=len&&cols[v-1]===undefined)cols[v-1]=c});
+    if(cols.length!==len)return;
+    var people={},count=0;
+    a.slice(hr+1).forEach(function(row){
+      var name=String(row[ni]).trim();
+      if(!name||name==='-'||!/^[월화수목금토일]{2}$/.test(String(row[ni+1]).trim()))return;
+      people[name]=cols.map(function(c){var v=String(row[c]).trim();return v==='휴'?'휴무':(v===''||!isNaN(v)?'출근':v)});count++;
+    });
+    if(count)out[y+'-'+('0'+(m+1)).slice(-2)]=people;
+  });
+  return out;
+}
+var wMonth='',wName='',wPick=0;
+function workCal(){
+  var people=S.meta.plans[wMonth],y=+wMonth.slice(0,4),m=+wMonth.slice(5),first=new Date(Date.UTC(y,m-1,1)).getUTCDay(),names=Object.keys(people),len=people[names[0]].length;
+  var hit=names.filter(function(n){return n===wName});if(!hit.length&&wName)hit=names.filter(function(n){return n.indexOf(wName)>-1});
+  var one=hit.length===1?hit[0]:'';
+  var h='';
+  if(wName&&!one)h+='<p class="ptext">'+(hit.length?'여러 명이 검색됐어요: '+esc(hit.join(', ')):'이 달에 해당하는 이름이 없어요.')+'</p>';
+  if(one){var c={};people[one].forEach(function(v){c[v]=(c[v]||0)+1});h+='<h3 class="dtitle">'+esc(one)+'</h3><p class="ptext">'+Object.keys(c).map(function(k){return esc(k)+' '+c[k]+'일'}).join(', ')+'</p>'}
+  h+='<div class="cgrid wcal">'+'일월화수목금토'.split('').map(function(w){return '<small>'+w+'</small>'}).join('')+new Array(first+1).join('<i></i>');
+  for(var d=1;d<=len;d++){
+    if(one){var v=people[one][d-1];h+='<div class="wd '+(v==='출근'?'work':v==='휴무'?'off':'etc')+'"><b>'+d+'</b><span>'+esc(v)+'</span></div>'}
+    else{var n=names.filter(function(x){return people[x][d-1]==='출근'}).length;h+='<button data-wd="'+d+'" class="wd'+(d===wPick?' on':'')+'"><b>'+d+'</b><span>출근 '+n+'</span></button>'}
+  }
+  h+='</div>';
+  if(!one&&wPick&&wPick<=len){var g={};names.forEach(function(x){var v=people[x][wPick-1];(g[v]=g[v]||[]).push(x)});h+='<h3 class="dtitle">'+m+'월 '+wPick+'일</h3>'+Object.keys(g).map(function(k){return '<div class="shift"><div class="stime">'+esc(k)+'<small>'+g[k].length+'명</small></div><div class="names">'+g[k].map(function(x){return '<span>'+esc(x)+'</span>'}).join('')+'</div></div>'}).join('')}
+  return h;
+}
+function planHtml(){
+  var plans=S.meta.plans||{},keys=Object.keys(plans).sort(),h='';
+  if(S.admin)h+='<div class="post"><b>근무계획 올리기</b><input type="file" id="wFile" accept=".xlsx,.xls"><button id="wAdd" class="primary">등록</button>'+keys.map(function(k){return '<div class="pitem"><span>'+k+' 근무계획</span><button data-wrm="'+k+'">삭제</button></div>'}).join('')+'</div>';
+  if(!keys.length)return h+'<div class="empty">등록된 근무계획이 없어요.</div>';
+  if(!plans[wMonth]){var now=new Date(),cm=now.getFullYear()+'-'+('0'+(now.getMonth()+1)).slice(-2);wMonth=keys.filter(function(k){return k>=cm})[0]||keys[keys.length-1];wPick=0}
+  var i=keys.indexOf(wMonth);
+  return h+'<input id="wFind" type="search" class="wfind" placeholder="🔍 이름 검색" value="'+esc(wName)+'"><div class="chead"><button data-wm="'+(keys[i-1]||'')+'"'+(i?'':' disabled')+'>◀</button><b>'+(+wMonth.slice(0,4))+'년 '+(+wMonth.slice(5))+'월</b><button data-wm="'+(keys[i+1]||'')+'"'+(i<keys.length-1?'':' disabled')+'>▶</button></div><div id="wBody">'+workCal()+'</div>';
+}
+$('#page').addEventListener('input',function(e){if(e.target.id!=='wFind')return;wName=e.target.value.replace(/\s/g,'');$('#wBody').innerHTML=workCal()});
+$('#page').addEventListener('click',function(e){
+  var t=e.target.closest('button');if(!t)return;var d=t.dataset;
+  if(d.wm){wMonth=d.wm;wPick=0;render()}
+  else if(d.wd){wPick=+d.wd;$('#wBody').innerHTML=workCal()}
+  if(!S.admin)return;
+  if(d.wrm&&confirm(d.wrm+' 근무계획을 삭제할까요?')){delete S.meta.plans[d.wrm];markDirty();render()}
+  if(t.id!=='wAdd')return;
+  var f=$('#wFile').files[0];
+  if(!f){alert('엑셀 파일을 선택해주세요.');return}
+  if(!window.XLSX){alert('엑셀 도구를 불러오지 못했어요. 새로고침 후 다시 시도하세요.');return}
+  f.arrayBuffer().then(function(buf){
+    var got=parsePlan(XLSX.read(buf,{type:'array'})),k=Object.keys(got);
+    if(!k.length){alert('"성 명"과 날짜(1~31)가 있는 근무계획표를 찾지 못했어요.');return}
+    S.meta.plans=Object.assign(S.meta.plans||{},got);wMonth=k[0];wPick=0;markDirty();render();
+    alert(k.join(', ')+' 근무계획을 등록했어요. "저장"을 눌러야 스마트폰에 반영됩니다.');
+  }).catch(function(){alert('엑셀 파일을 읽지 못했어요.')});
+});
 /* ---------- 근무편성표 게시물 ---------- */
 function parseRoster(wb){
   var days={};
