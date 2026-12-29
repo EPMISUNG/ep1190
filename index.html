@@ -153,6 +153,8 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
 .offbox{margin-top:16px;border-top:3px solid var(--line)}.offbox .stime{color:var(--danger)}
 #hTitle{white-space:pre-line}
 .ntc{padding:12px 0;border-top:1px solid var(--line)}.ntc p{white-space:pre-wrap;margin:6px 0}.ntc img{max-width:100%;border-radius:10px;display:block;margin-bottom:6px}.ntc small{color:var(--muted)}
+.wd.sun .wtop,.wd.sun em,.cgrid.wcal>small:nth-child(1){color:#dc2626}.wd.sat .wtop,.wd.sat em,.cgrid.wcal>small:nth-child(7){color:#2563eb}
+.emg{padding:0 2px 8px;text-align:right;font-size:.9rem}.offbox{padding-top:4px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -484,7 +486,7 @@ function workCal(q){
   if(one){var c={};people[one].forEach(function(v){c[v]=(c[v]||0)+1});h+='<h3 class="dtitle">'+esc(one)+'</h3><p class="ptext">'+Object.keys(c).map(function(k){return esc(k)+' '+c[k]+'일'}).join(', ')+'</p>'}
   h+='<div class="cgrid wcal">'+'일월화수목금토'.split('').map(function(w){return '<small>'+w+'</small>'}).join('')+new Array(first+1).join('<i></i>');
   for(var d=1;d<=len;d++){
-    if(one){var v=people[one][d-1],tm=timesFor(one,wMonth+'-'+('0'+d).slice(-2));h+='<div data-go="'+wMonth+'-'+('0'+d).slice(-2)+'" class="wd '+(v==='출근'?'work':v==='휴무'?'off':'etc')+'"><span class="wtop"><b>'+d+'</b> '+esc(v)+'</span>'+(tm.length?tm.map(function(r){return '<em>'+r.t+'</em>'}).join(''):'<em class="no">'+(v==='출근'?'미정':'-')+'</em>')+'</div>'}
+    if(one){var v=people[one][d-1],tm=timesFor(one,wMonth+'-'+('0'+d).slice(-2));h+='<div data-go="'+wMonth+'-'+('0'+d).slice(-2)+'" class="wd '+((first+d-1)%7===0?'sun ':(first+d-1)%7===6?'sat ':'')+(v==='출근'?'work':v==='휴무'?'off':'etc')+'"><span class="wtop"><b>'+d+'</b> '+esc(v)+'</span>'+(tm.length?tm.map(function(r){return '<em>'+r.t+'</em>'}).join(''):'<em class="no">'+(v==='출근'?'미정':'-')+'</em>')+'</div>'}
     else{var n=names.filter(function(x){return people[x][d-1]==='출근'}).length;h+='<button data-wd="'+d+'" class="wd'+(d===wPick?' on':'')+'"><b>'+d+'</b><span>출근 '+n+'</span></button>'}
   }
   h+='</div>';
@@ -552,12 +554,27 @@ function loadPriv(){
 }
 function savePriv(){
   if(!privOk)return;
-  privP=privP.then(function(){return encryptData(PRIV,admPw)}).then(function(x){S.meta.priv=x;markDirty()}).catch(function(){alert('비상연락처 암호화에 실패했어요. https 주소에서 열어주세요.')});
+  privP=privP.then(function(){return Promise.all([encryptData(PRIV,admPw),postPw()&&S.meta.ghp?encryptData(PRIV,postPw()):S.meta.privS||null])}).then(function(x){S.meta.priv=x[0];S.meta.privS=x[1];markDirty()}).catch(function(){alert('비상연락처 암호화에 실패했어요. https 주소에서 열어주세요.')});
+}
+var SUP=null;
+function postPw(){try{return localStorage.getItem('ws_post')||''}catch(e){return ''}}
+function keepPost(p){try{p?localStorage.setItem('ws_post',p):localStorage.removeItem('ws_post')}catch(e){}}
+function isSup(){var me='';try{me=localStorage.getItem('ws_name')||''}catch(e){}return(S.meta.contacts||[]).some(function(c){return c.sup&&c.n===me})}
+function privOf(id){return((S.admin?PRIV:isSup()&&SUP)||{})[id]||{}}
+function openSup(ask){
+  if(S.admin||SUP||!isSup()||!S.meta.privS)return Promise.resolve();
+  var pw=postPw()||(ask?prompt('게시 비밀번호 (이 기기에서 처음 한 번)'):'');if(!pw)return Promise.resolve();
+  return decryptData(S.meta.privS,pw).then(function(d){SUP=d;keepPost(pw)}).catch(function(){keepPost('');if(ask)alert('비밀번호가 올바르지 않아요.')});
+}
+function supNote(){
+  if(S.admin||SUP||!isSup())return '';
+  return S.meta.privS?'<button data-unlock="1">🔓 비상연락처·메모 보기</button>':'<p class="ptext">비상연락처를 보려면 관리자가 "📱 휴대전화 연동"에서 게시 비밀번호를 정해야 해요.</p>';
 }
 function telLink(t){var n=String(t||'').replace(/[^\d+]/g,'');return n?'<a class="tel" href="tel:'+n+'">📞 '+esc(t)+'</a>':'<span class="sl">미등록</span>'}
 function contactHtml(){
   var list=(S.meta.contacts||[]).slice();
-  if(!S.admin)return list.sort(function(a,b){return a.n.localeCompare(b.n,'ko')}).filter(function(c){return c.n}).map(function(c){return '<div class="trow"><b>'+esc(c.n)+'</b>'+telLink(c.tel)+'</div>'}).join('')||'<div class="empty">등록된 연락처가 없어요.</div>';
+  if(!S.admin){openSup(false).then(function(){if(SUP&&openId==='att_contact'&&!document.querySelector('.emg'))render()});
+    return supNote()+(list.sort(function(a,b){return a.n.localeCompare(b.n,'ko')}).filter(function(c){return c.n}).map(function(c){var x=privOf(c.id);return '<div class="trow"><b>'+esc(c.n)+'</b>'+telLink(c.tel)+'</div>'+(SUP&&isSup()?'<div class="emg">비상 '+telLink(x.emg)+'<p class="ptext">'+esc(x.memo||'')+'</p></div>':'')}).join('')||'<div class="empty">등록된 연락처가 없어요.</div>');}
   function inp(c,k,v,ph,off){return '<input data-c="'+c.id+'" data-k="'+k+'" value="'+esc(v||'')+'" placeholder="'+ph+'" aria-label="'+ph+'"'+(off?' disabled':'')+'>'}
   return (privOk?'':'<p class="ptext">비상연락처·메모를 열 수 없어요. 관리자 기능을 끄고 다시 로그인해주세요.</p>')+list.map(function(c){var x=PRIV[c.id]||{};
     return '<div class="ccard">'+inp(c,'n',c.n,'이름')+inp(c,'tel',c.tel,'연락처')+inp(c,'emg',x.emg,'비상연락처',!privOk)+inp(c,'memo',x.memo,'메모',!privOk)+'<label><input type="checkbox" data-c="'+c.id+'" data-k="ok"'+(c.ok?' checked':'')+'> 로그인 승인</label><label><input type="checkbox" data-c="'+c.id+'" data-k="sup"'+(c.sup?' checked':'')+'> 관리자 승인</label><button data-cdel="'+c.id+'">삭제</button></div>'}).join('')+'<button data-cadd="1" class="primary">＋ 재직자 추가</button>';
@@ -575,11 +592,15 @@ $('#page').addEventListener('click',function(e){
   var d=e.target.dataset;
   if(S.admin&&d.cadd){(S.meta.contacts=S.meta.contacts||[]).push({id:uid(),n:'',tel:''});markDirty();render()}
   if(S.admin&&d.cdel&&confirm('이 연락처를 삭제할까요?')){S.meta.contacts=S.meta.contacts.filter(function(x){return x.id!==d.cdel});delete PRIV[d.cdel];savePriv();markDirty();render()}
+  if(d.unlock)openSup(true).then(render);
   if(d.who){
-    var c=(S.meta.contacts||[]).find(function(x){return x.n===d.who.replace(/\s/g,'')});
-    var h=c?'<p>연락처 '+telLink(c.tel)+'</p>':'<p>재직자 연락처에 등록되지 않은 이름이에요.</p>';
-    if(c&&S.admin){var x=PRIV[c.id]||{};h+='<p>비상연락처 '+telLink(x.emg)+'</p><p class="ptext">'+esc(x.memo||'')+'</p>'}
-    openModal(esc(d.who),h);
+    var who=d.who;
+    openSup(true).then(function(){
+      var c=(S.meta.contacts||[]).find(function(x){return x.n===who.replace(/\s/g,'')});
+      var h=c?'<p>연락처 '+telLink(c.tel)+'</p>':'<p>재직자 연락처에 등록되지 않은 이름이에요.</p>';
+      if(c&&(S.admin||(SUP&&isSup()))){var x=privOf(c.id);h+='<p>비상연락처 '+telLink(x.emg)+'</p><p class="ptext">'+esc(x.memo||'')+'</p>'}
+      openModal(esc(who),h);
+    });
   }
   var go=e.target.closest('[data-go]');
   if(go){if(allDays()[go.dataset.go]){rDay=go.dataset.go;openItem('att_time')}else alert('이 날짜의 근무편성표가 아직 없어요.')}
@@ -632,7 +653,7 @@ function offHtml(){
   if(!p)return '<p class="ptext">이 달의 근무계획표를 올리면 휴무자가 표시돼요.</p>';
   Object.keys(p).forEach(function(n){var v=p[n][i];if(v&&v!=='출근')(g[v]=g[v]||[]).push(n)});
   var k=Object.keys(g);
-  return '<div class="offbox"><h3 class="dtitle">휴무자</h3>'+(k.length?k.map(function(v){return '<div class="shift"><div class="stime">'+esc(v)+'<small>'+g[v].length+'명</small></div><div class="names">'+g[v].sort().map(function(n){return '<button data-who="'+esc(n)+'">'+esc(n)+'</button>'}).join('')+'</div></div>'}).join(''):'<p class="ptext">휴무자가 없어요.</p>')+'</div>';
+  return '<div class="offbox">'+(k.length?k.map(function(v){return '<div class="shift"><div class="stime">'+esc(v)+'<small>'+g[v].length+'명</small></div><div class="names">'+g[v].sort().map(function(n){return '<button data-who="'+esc(n)+'">'+esc(n)+'</button>'}).join('')+'</div></div>'}).join(''):'<p class="ptext">휴무자가 없어요.</p>')+'</div>';
 }
 function dayBody(){
   var cur=allDays()[rDay],groups=[];
@@ -754,7 +775,8 @@ $('#ghShare').onclick=function(){
   var pw=prompt('공지 작성자용 "게시 비밀번호"를 정하세요 (8자 이상, 관리자 비밀번호와 다르게).\n비워두면 관리자만 휴대전화 연동됩니다.','');if(pw===null)return;
   if(pw&&(pw.length<8||pw===admPw)){alert('8자 이상이고 관리자 비밀번호와 달라야 해요.');return}
   var g={owner:GH.owner,repo:GH.repo,token:GH.token};
-  Promise.all([encryptData(g,admPw),pw?encryptData(g,pw):null]).then(function(x){S.meta.ghk=x[0];S.meta.ghp=x[1];markDirty();return saveAll()}).then(function(){alert(dirty_?'저장에 실패했어요. 화면의 저장 안내를 확인해주세요.':'연동 준비 완료. 1~2분 뒤 휴대전화에서 새로고침 후 로그인하세요.')});
+  keepPost(pw);if(!pw)S.meta.privS=null;
+  Promise.all([encryptData(g,admPw),pw?encryptData(g,pw):null]).then(function(x){S.meta.ghk=x[0];S.meta.ghp=x[1];savePriv();markDirty();return saveAll()}).then(function(){alert(dirty_?'저장에 실패했어요. 화면의 저장 안내를 확인해주세요.':'연동 준비 완료. 1~2분 뒤 휴대전화에서 새로고침 후 로그인하세요.')});
 };
 /* ---------- 공지: data.json과 분리된 notice.json ---------- */
 var NOTICES=null,ntcErr='';
@@ -786,7 +808,7 @@ function ensureLink(){
   var key=S.admin?'ghk':'ghp';
   if(!S.meta[key]){alert('아직 휴대전화 연동이 안 되어 있어요. 관리자에게 "📱 휴대전화 연동"을 요청해주세요.');return Promise.resolve(false)}
   var pw=S.admin?admPw:prompt('게시 비밀번호 (이 기기에서 처음 한 번)');if(!pw)return Promise.resolve(false);
-  return ghLink(key,pw).then(function(ok){if(!ok)alert('비밀번호가 올바르지 않아요.');return ok});
+  return ghLink(key,pw).then(function(ok){if(ok&&!S.admin)keepPost(pw);if(!ok)alert('비밀번호가 올바르지 않아요.');return ok});
 }
 function noticeHtml(){
   var h='';
@@ -938,7 +960,7 @@ $('#gatePw').onkeydown=function(e){if(e.key==='Enter')$('#gateBtn').click()};
 function updLock(){$('#lockBtn').style.display=V.pw?'':'none'}
 $('#lockBtn').onclick=function(){
   if(dirty_&&!confirm('저장하지 않은 변경이 있어요. 그래도 접속을 해제할까요?'))return;
-  gateClear();try{localStorage.removeItem('ws_adm');if(GH.linked)localStorage.removeItem('ws_gh');localStorage.removeItem('ws_name');sessionStorage.removeItem('ws_admin')}catch(e){}
+  gateClear();try{localStorage.removeItem('ws_adm');localStorage.removeItem('ws_post');if(GH.linked)localStorage.removeItem('ws_gh');localStorage.removeItem('ws_name');sessionStorage.removeItem('ws_admin')}catch(e){}
   location.reload();
 };
 $('#vpwBtn').onclick=function(){
@@ -1038,7 +1060,7 @@ openDB().then(load).then(function(local){
       return (wasAdmin?adminSource().then(function(a){return a||local||rd}):Promise.resolve(rd||local)).then(function(src){
         applyData(src);S.pwHash=(rd&&rd.pwHash)||(src&&src.pwHash)||(local&&local.pwHash)||'';
         if(!V.pw&&src&&src.viewPw)V.pw=src.viewPw;
-        setAdmin(wasAdmin&&!!S.pwHash);updLock();
+        setAdmin(wasAdmin&&!!S.pwHash);updLock();openItem('att_notice');
       });
     });
   });
