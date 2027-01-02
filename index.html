@@ -157,6 +157,7 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
 .wd.work .wtop,.wd.work .st,.wd.work em,.wd.work em.no{color:var(--accent)}.wd.off .wtop,.wd.off em,.wd.off em.no,.wd.etc .wtop,.wd.etc em,.wd.etc em.no{color:var(--danger)}
 .emg{padding:0 2px 8px;text-align:right;font-size:.9rem}.offbox{padding-top:4px}
 .own{font-size:.9rem}
+.pnav{display:flex;gap:8px;margin-bottom:8px}.pnav .wfind{flex:1;min-width:0;margin:0}.pnav button{min-width:48px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -504,8 +505,13 @@ function myHtml(){
   pickMonth(keys);var names=Object.keys(plans[wMonth]).sort(function(a,b){return a.localeCompare(b,'ko')}),has=names.indexOf(myName)>-1;
   var me='';try{me=localStorage.getItem('ws_name')||''}catch(e){}
   var can=S.admin||(S.meta.contacts||[]).some(function(c){return c.sup&&c.n===me});
-  return !can?(has?monthNav(keys)+workCal(myName):myName?monthNav(keys)+'<div class="empty">이 달에는 '+esc(myName)+'님의 근무계획이 없어요.</div>':'<div class="empty">로그인한 이름이 없어요. ⚙ 설정의 \'접속 해제\'를 누른 뒤 다시 로그인해주세요.</div>'):'<input id="wMe" type="search" class="wfind" autocomplete="off" aria-label="내 이름 검색" placeholder="🔍 내 이름 검색" value="'+esc(myName)+'"><div id="wSug" class="names"></div>'+(has?monthNav(keys)+workCal(myName):myName?monthNav(keys)+'<div class="empty">이 달에는 '+esc(myName)+'님의 근무계획이 없어요.</div>':'');
+  return !can?(has?monthNav(keys)+workCal(myName):myName?monthNav(keys)+'<div class="empty">이 달에는 '+esc(myName)+'님의 근무계획이 없어요.</div>':'<div class="empty">로그인한 이름이 없어요. ⚙ 설정의 \'접속 해제\'를 누른 뒤 다시 로그인해주세요.</div>'):'<div class="pnav"><button data-person="-1" aria-label="이전 근무자">◀</button><input id="wMe" type="search" class="wfind" autocomplete="off" aria-label="내 이름 검색" placeholder="🔍 내 이름 검색" value="'+esc(myName)+'"><button data-person="1" aria-label="다음 근무자">▶</button></div><div id="wSug" class="names"></div>'+(has?monthNav(keys)+workCal(myName):myName?monthNav(keys)+'<div class="empty">이 달에는 '+esc(myName)+'님의 근무계획이 없어요.</div>':'');
 }
+$('#page').addEventListener('click',function(e){
+  var step=+e.target.dataset.person;if(!step||!S.meta.plans[wMonth])return;
+  var l=Object.keys(S.meta.plans[wMonth]).sort(function(a,b){return a.localeCompare(b,'ko')}),i=l.indexOf(myName);
+  setMe(l[i<0?(step>0?0:l.length-1):(i+step+l.length)%l.length]);
+});
 function setMe(n){myName=n;render()}
 $('#page').addEventListener('input',function(e){
   if(e.target.id!=='wMe')return;
@@ -781,7 +787,7 @@ $('#ghShare').onclick=function(){
   Promise.all([encryptData(g,admPw),pw?encryptData(g,pw):null]).then(function(x){S.meta.ghk=x[0];S.meta.ghp=x[1];savePriv();markDirty();return saveAll()}).then(function(){alert(dirty_?'저장에 실패했어요. 화면의 저장 안내를 확인해주세요.':'연동 준비 완료. 1~2분 뒤 휴대전화에서 새로고침 후 로그인하세요.')});
 };
 /* ---------- 공지: data.json과 분리된 notice.json ---------- */
-var NOTICES=null,ntcErr='';
+var NOTICES=null,ntcErr='',ntcEdit='';
 function myLogin(){try{return localStorage.getItem('ws_name')||''}catch(e){return ''}}
 function canPost(){var me=myLogin();return S.admin||(S.meta.contacts||[]).some(function(c){return c.sup&&c.n===me})}
 function ntcUrl(){return ghUrl().replace(/data\.json$/,'notice.json')}
@@ -817,11 +823,26 @@ function noticeHtml(){
   if(canPost())h+='<div class="post"><textarea id="nText" rows="4" placeholder="공지 내용"></textarea><label>사진 <input type="file" id="nPhoto" accept="image/*"></label><button id="nAdd" class="primary">공지 올리기</button></div>';
   if(NOTICES===null)return h+'<div class="empty">불러오는 중...</div>';
   if(ntcErr)h+='<p class="ptext">'+ntcErr+'</p>';
-  return h+(NOTICES.map(function(n){return '<div class="ntc"><small>'+esc(n.by)+' · '+esc(n.at)+'</small><p>'+esc(n.text)+'</p>'+(/^data:image\//.test(n.img||'')?'<img src="'+esc(n.img)+'" alt="공지 사진">':'')+(S.admin||(canPost()&&n.by===myLogin())?'<button data-ndel="'+esc(n.id)+'">삭제</button>':'')+'</div>'}).join('')||'<div class="empty">등록된 공지가 없어요.</div>');
+  return h+(NOTICES.map(function(n){var mine=S.admin||(canPost()&&n.by===myLogin()),img=/^data:image\//.test(n.img||'');
+    if(mine&&n.id===ntcEdit)return '<div class="post"><textarea id="eText" rows="5">'+esc(n.text)+'</textarea><label>사진 바꾸기 <input type="file" id="ePhoto" accept="image/*"></label>'+(img?'<label><input type="checkbox" id="eNoImg"> 기존 사진 삭제</label>':'')+'<button data-nsave="'+esc(n.id)+'" class="primary">수정 저장</button><button data-ncancel="1">취소</button></div>';
+    return '<div class="ntc"><small>'+esc(n.by)+' · '+esc(n.at)+'</small><p>'+esc(n.text)+'</p>'+(/^data:image\//.test(n.img||'')?'<img src="'+esc(n.img)+'" alt="공지 사진">':'')+(mine?'<button data-nedit="'+esc(n.id)+'">수정</button> <button data-ndel="'+esc(n.id)+'">삭제</button>':'')+'</div>'}).join('')||'<div class="empty">등록된 공지가 없어요.</div>');
 }
 $('#page').addEventListener('click',function(e){
   var t=e.target,id=t.dataset.ndel;
   if(id&&canPost()&&confirm('이 공지를 삭제할까요?'))ensureLink().then(function(ok){if(ok)ntcWrite(function(l){return l.filter(function(n){return n.id!==id})}).catch(function(){})});
+  var d=t.dataset;
+  if(d.nedit){ntcEdit=d.nedit;render()}
+  if(d.ncancel){ntcEdit='';render()}
+  if(d.nsave&&canPost()){
+    var tx=$('#eText').value.trim(),ph=$('#ePhoto').files[0],drop=$('#eNoImg')&&$('#eNoImg').checked,eid=d.nsave;
+    ensureLink().then(function(ok){
+      if(!ok)return;t.disabled=true;t.textContent='저장 중...';
+      return (ph?toDataUrl(ph,900):Promise.resolve(null)).then(function(img){
+        ntcEdit='';
+        return ntcWrite(function(l){return l.map(function(n){return n.id!==eid?n:Object.assign({},n,{text:tx,img:img!==null?img:drop?'':n.img,at:n.at.replace(/ \(수정됨\)$/,'')+' (수정됨)'})})});
+      }).catch(function(){ntcEdit=eid;t.disabled=false;t.textContent='수정 저장'});
+    });
+  }
   if(t.id!=='nAdd'||!canPost())return;
   var text=$('#nText').value.trim(),f=$('#nPhoto').files[0];
   if(!text&&!f){alert('내용이나 사진을 넣어주세요.');return}
