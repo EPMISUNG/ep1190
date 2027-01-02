@@ -158,6 +158,8 @@ body.admin .logo{position:relative}body.admin .logo:after{content:"📷 사진 �
 .emg{padding:0 2px 8px;text-align:right;font-size:.9rem}.offbox{padding-top:4px}
 .own{font-size:.9rem}
 .pnav{display:flex;gap:8px;margin-bottom:8px}.pnav .wfind{flex:1;min-width:0;margin:0}.pnav button{min-width:48px}
+.areas{flex:1;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;min-width:0}
+.area{border:1px solid var(--line);border-radius:12px;padding:4px 6px 6px;max-width:100%}.area>small{display:block;font-size:.72rem;font-weight:800;color:var(--muted);margin-bottom:4px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -668,12 +670,18 @@ function offHtml(){
   var k=Object.keys(g);
   return '<div class="offbox">'+(k.length?k.map(function(v){return '<div class="shift"><div class="stime">'+esc(v)+'<small>'+g[v].length+'명</small></div><div class="names">'+g[v].sort().map(function(n){return '<button data-who="'+esc(n)+'">'+esc(n)+'</button>'}).join('')+'</div></div>'}).join(''):'<p class="ptext">휴무자가 없어요.</p>')+'</div>';
 }
+function areaGroups(l){
+  var order=['관리자','주차','카트','타워'],by={};
+  l.forEach(function(x){(by[x.a]=by[x.a]||[]).push(x)});
+  function rank(a){var i=order.indexOf(a);return i<0?order.length:i}
+  return Object.keys(by).sort(function(a,b){return rank(a)-rank(b)}).map(function(a){return '<div class="area"><small>'+esc(a)+'</small><div class="names">'+by[a].map(function(x){return '<button data-who="'+esc(x.n)+'">'+esc(x.n)+'</button>'}).join('')+'</div></div>'}).join('');
+}
 function dayBody(){
   var cur=allDays()[rDay],groups=[];
-  var h='<h3 class="dtitle">'+dayName(rDay)+'</h3><p class="ptext"><b>'+esc(cur.post.title)+'</b>'+(cur.post.text?'\n'+esc(cur.post.text):'')+'</p>';
+  var h='<h3 class="dtitle">'+dayName(rDay)+'</h3>';
   if(!cur.list.length)return h+'<div class="empty">이 날짜에는 배정된 이름이 없어요.</div>'+offHtml();
   cur.list.forEach(function(x){var g=groups[groups.length-1];if(!g||g.m!==x.m)groups.push(g={m:x.m,l:[]});g.l.push(x)});
-  return h+groups.map(function(g){return '<div class="shift"><div class="stime">'+timeLabel(g.m)+'<small>'+g.l.length+'명</small></div><div class="names">'+g.l.map(function(x){return '<button data-who="'+esc(x.n)+'">'+esc(x.n)+'<small>'+esc(x.a)+'</small></button>'}).join('')+'</div></div>'}).join('')+offHtml();
+  return h+groups.map(function(g){return '<div class="shift"><div class="stime">'+timeLabel(g.m)+'<small>'+g.l.length+'명</small></div><div class="areas">'+areaGroups(g.l)+'</div></div>'}).join('')+offHtml();
 }
 function showDay(d,keep){
   rDay=d;$('#rBody').innerHTML=dayBody();$('#rCal').hidden=true;
