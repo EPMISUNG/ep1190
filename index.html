@@ -254,6 +254,7 @@ function applyData(d){
     items=items.filter(function(i){return i.kind==='bar'||old.indexOf(String(i.title).replace(/\s/g,''))<0});}
   items=items.filter(function(i){return i.id!=='att_day'});
   S.items=items;S.meta=Object.assign({},def.meta,d.meta||{});S.meta.clean1=true;
+  fixPlans(S.meta.plans);
   if(!S.meta.name2){S.meta.title='미성에스엔피 / 은평점 주차팀';S.meta.sub1='';S.meta.sub2='';S.meta.name2=true}
 }
 var TONES={blue:'37,99,235',green:'5,150,105',red:'220,38,38',purple:'109,40,217',pink:'219,39,119',orange:'234,88,12'};
@@ -450,6 +451,10 @@ $('#pageBar').onclick=function(e){
 $('#barAdd').onclick=function(){if(!S.admin)return;var t=(prompt('새 버튼 이름')||'').trim();if(!t)return;S.items.push({id:uid(),kind:'bar',icon:'📌',title:t,rows:[]});markDirty();renderHome()};
 $('#logoBtn').onclick=function(){$('#logo').click()};
 /* ---------- 출근일(월 근무계획) ---------- */
+// 근무계획표의 한 글자 표시를 풀어 씀
+var CODES={'휴':'휴무','연':'연차','공':'공가','훈':'훈련','대':'대휴'};
+function codeName(v){v=String(v).trim();return Object.prototype.hasOwnProperty.call(CODES,v)?CODES[v]:v}
+function fixPlans(pl){Object.keys(pl||{}).forEach(function(m){Object.keys(pl[m]).forEach(function(n){pl[m][n]=pl[m][n].map(codeName)})})}
 function parsePlan(wb){
   var out={};
   wb.SheetNames.forEach(function(sn){
@@ -469,10 +474,10 @@ function parsePlan(wb){
       if(key==='총출근인원'){apart=true;return}
       if(apart){
         if(!name||/^(-|휴무|대휴|휴무합계|유급공가|결원)$/.test(key))return;
-        people[name]=cols.map(function(c){var v=String(row[c]).trim();return v==='0'?'출근':(v===''||v==='휴')?'휴무':v});count++;return;
+        people[name]=cols.map(function(c){var v=codeName(row[c]);return v==='0'?'출근':v===''?'휴무':v});count++;return;
       }
       if(!name||name==='-'||!(/^[월화수목금토일]{2}$/.test(String(row[ni+1]).trim())||cols.some(function(c){return String(row[c]).trim()==='휴'})))return;
-      people[name]=cols.map(function(c){var v=String(row[c]).trim();return v==='휴'?'휴무':(v===''||!isNaN(v)?'출근':v)});count++;
+      people[name]=cols.map(function(c){var v=codeName(row[c]);return (v===''||!isNaN(v)?'출근':v)});count++;
     });
     if(count)out[y+'-'+('0'+(m+1)).slice(-2)]=people;
   });
